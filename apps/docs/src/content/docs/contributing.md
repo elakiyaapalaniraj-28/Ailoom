@@ -113,6 +113,7 @@ not include private credentials or customer data.
 4. Use a Conventional Commit title and sign off commits with `git commit -s` for the Developer
    Certificate of Origin.
 5. Open a pull request with the issue link, implementation summary, and verification results.
+6. For a docs-only change without database or API setup, see the [docs-only first-PR walkthrough](../../../../CONTRIBUTING.md#docs-only-first-pr-walkthrough). 
 
 For a new security concern, follow the private process in
 [SECURITY.md](https://github.com/li4nee/Ailoom/blob/main/SECURITY.md); do not post exploit details
