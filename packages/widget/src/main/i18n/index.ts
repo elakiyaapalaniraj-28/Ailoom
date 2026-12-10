@@ -43,7 +43,8 @@ export function pickLocale(
 
 /**
  * Loads one locale file lazily from the platform's versioned bundle directory. English is
- * bundled; any other locale is one small JSON fetch, and a failure leaves English in place.
+ * bundled; any other locale is one small JSON fetch. A missing, blocked or invalid locale
+ * file resets to English, so a failed load never leaves a stale language active.
  */
 export async function loadLocale(locale: string, origin: string): Promise<void> {
   if (locale === DEFAULT_LOCALE) {
@@ -54,11 +55,30 @@ export async function loadLocale(locale: string, origin: string): Promise<void> 
     const response = await fetch(
       `${origin}/widget/${WIDGET_VERSION}/i18n/${encodeURIComponent(locale)}.json`,
     );
-    if (!response.ok) return;
-    current = { ...english, ...((await response.json()) as Messages) };
+    if (!response.ok) {
+      current = english;
+      return;
+    }
+    const loaded: unknown = await response.json();
+    if (!isStringDictionary(loaded)) {
+      current = english;
+      return;
+    }
+    current = { ...english, ...loaded };
   } catch {
     // A missing or blocked locale file is not an error: English still works.
+    current = english;
   }
+}
+
+/** A fetched locale file must be a flat object of strings before it can replace English. */
+function isStringDictionary(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((entry) => typeof entry === 'string')
+  );
 }
 
 /** `t('handoff.offered', { name: 'Ada' })`; a missing key falls back to English, then the key. */

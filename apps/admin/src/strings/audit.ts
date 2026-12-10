@@ -7,4 +7,6 @@ export const audit = {
   target: 'Target',
   empty: 'No entries yet.',
   loadMore: 'Load more',
+  loadingMore: 'Loading…',
+  retry: 'Retry',
 } as const;

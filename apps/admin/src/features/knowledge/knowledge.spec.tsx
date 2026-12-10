@@ -135,6 +135,59 @@ describe('knowledge warnings', () => {
 describe('sources table', () => {
   const sourcesPath = `GET /api/v1/workspaces/${WS}/bots/${BOT}/sources`;
 
+  it('filters both layouts locally and preserves the original order', async () => {
+    const statuses: SourceDto['status'][] = [
+      'ready',
+      'processing',
+      'pending',
+      'failed',
+      'deleting',
+    ];
+    const sources = statuses.map((status) => ({ ...SOURCE, id: status, title: status, status }));
+    const calls = mockApi({ [sourcesPath]: [200, sources] });
+    renderWithQuery(asRole('agent', <SourcesTable workspaceId={WS} botId={BOT} />));
+
+    const filter = await screen.findByRole('combobox', { name: strings.knowledge.status });
+    const titles = (role: 'list' | 'table') =>
+      within(screen.getByRole(role))
+        .getAllByRole('link')
+        .map((link) => link.textContent);
+    expect(filter).toHaveDisplayValue(strings.knowledge.allStatuses);
+    expect(titles('list')).toEqual(statuses);
+    expect(titles('table')).toEqual(statuses);
+
+    for (const status of statuses) {
+      await userEvent.selectOptions(filter, strings.knowledge.statuses[status]);
+      expect(titles('list')).toEqual([status]);
+      expect(titles('table')).toEqual([status]);
+    }
+    expect(calls).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: strings.knowledge.delete })).toBeNull();
+  });
+
+  it('resets an unmatched filter without fetching again', async () => {
+    const calls = mockApi({ [sourcesPath]: [200, [SOURCE]] });
+    renderWithQuery(asRole('admin', <SourcesTable workspaceId={WS} botId={BOT} />));
+    const filter = await screen.findByRole('combobox');
+    await userEvent.selectOptions(filter, 'failed');
+    expect(screen.getByText(strings.knowledge.noMatches)).toBeInTheDocument();
+    expect(screen.queryByText(strings.knowledge.empty)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: strings.knowledge.resetFilter }));
+    expect(filter).toHaveDisplayValue(strings.knowledge.allStatuses);
+    expect(screen.getAllByRole('link', { name: SOURCE.title })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: strings.knowledge.resync })).toHaveLength(2);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('keeps the original empty state when there are no sources', async () => {
+    mockApi({ [sourcesPath]: [200, []] });
+    renderWithQuery(asRole('admin', <SourcesTable workspaceId={WS} botId={BOT} />));
+    expect(await screen.findByText(strings.knowledge.empty)).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
   it('lets an admin resync and delete, with a confirmation', async () => {
     mockApi({ [sourcesPath]: [200, [SOURCE]] });
     renderWithQuery(asRole('admin', <SourcesTable workspaceId={WS} botId={BOT} />));
@@ -166,11 +219,17 @@ describe('sources table', () => {
       asRole('admin', <SourcesTable workspaceId={WS} botId={BOT} />),
     );
 
-    expect(await screen.findAllByText(strings.knowledge.statuses.pending)).toHaveLength(2);
+    const filter = await screen.findByRole('combobox');
+    await userEvent.selectOptions(filter, 'ready');
+    expect(screen.getByText(strings.knowledge.noMatches)).toBeInTheDocument();
     // What `connectWorkspaceEvents` does for a `source.updated` event.
     await queryClient.invalidateQueries({ queryKey: ['workspaces', WS, 'sources', BOT] });
     await waitFor(() => {
-      expect(screen.getAllByText(strings.knowledge.statuses.ready)).toHaveLength(2);
+      expect(screen.getAllByRole('link', { name: SOURCE.title })).toHaveLength(2);
+      expect(filter).toHaveValue('ready');
+      expect(
+        within(screen.getByRole('table')).getByText(strings.knowledge.statuses.ready),
+      ).toBeInTheDocument();
     });
   });
 });

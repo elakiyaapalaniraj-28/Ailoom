@@ -72,4 +72,59 @@ describe('loadLocale and t', () => {
   it('returns the key itself when no locale has it', () => {
     expect(t('doesNotExist')).toBe('doesNotExist');
   });
+
+  it('resets to English when a later locale load fails', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ send: 'Senden' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 404 }));
+
+    await loadLocale('de', 'https://chat.example.com');
+    expect(t('send')).toBe('Senden');
+
+    await loadLocale('pt', 'https://chat.example.com');
+    expect(t('send')).toBe('Send');
+    expect(t('privacy')).toBe('Privacy');
+  });
+
+  it('resets to English when the locale fetch rejects', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ send: 'Senden' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    fetchMock.mockRejectedValueOnce(new TypeError('network down'));
+
+    await loadLocale('de', 'https://chat.example.com');
+    expect(t('send')).toBe('Senden');
+
+    await loadLocale('fr', 'https://chat.example.com');
+    expect(t('send')).toBe('Send');
+  });
+
+  it('resets to English when the fetched file is not a string dictionary', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ send: 42, privacy: 'Privacy' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+      ),
+    );
+
+    await loadLocale('de', 'https://chat.example.com');
+
+    expect(t('send')).toBe('Send');
+  });
 });

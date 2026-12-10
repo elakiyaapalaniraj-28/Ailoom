@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 });
 
 import { strings } from '@/strings';
-import { mockApi } from '@/test/fetch';
+import { apiError, mockApi } from '@/test/fetch';
 import { renderWithQuery } from '@/test/render';
 import type { AdminMessage, ConversationDetail as Detail, TraceDetail } from '@app/shared';
 
@@ -378,6 +378,159 @@ describe('ConversationDetail', () => {
             JSON.stringify(call.body).includes('Check the order dashboard.'),
         ),
       ).toBe(true);
+    });
+    expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/messages'))).toBe(
+      false,
+    );
+  });
+
+  it('preserves the internal-note draft and sends the edit-start expectedVersion on stale_note conflict', async () => {
+    const authorId = '0193a111-2222-7333-8444-555555555569';
+    const noteId = '0193a111-2222-7333-8444-555555555570';
+    const conversationId = '0193a111-2222-7333-8444-555555555568';
+    const noteV1 = {
+      id: noteId,
+      conversationId,
+      author: { id: authorId, name: 'Ada Agent' },
+      body: 'Original internal note.',
+      version: 1,
+      createdAt: '2026-11-18T10:00:00Z',
+      updatedAt: '2026-11-18T10:00:00Z',
+      deletedAt: null,
+      deletedBy: null,
+    };
+    const noteV2 = {
+      ...noteV1,
+      body: 'Edited by another teammate.',
+      version: 2,
+      updatedAt: '2026-11-18T10:05:00Z',
+    };
+
+    let currentNote = noteV1;
+    let noteFetchCount = 0;
+
+    const calls = mockApi({
+      ...routes(),
+      [`GET /api/v1/auth/me`]: [200, { ...ME, id: authorId }],
+      [`GET /api/v1/workspaces/${WS}/conversations/${CID}/internal-notes`]: () => {
+        noteFetchCount += 1;
+        return [200, [currentNote]];
+      },
+      [`PATCH /api/v1/workspaces/${WS}/conversations/${CID}/internal-notes/${noteId}`]: [
+        409,
+        apiError('stale_note'),
+      ],
+    });
+
+    const { queryClient } = renderWithQuery(
+      <ConversationDetail workspaceId={WS} conversationId={CID} />,
+    );
+
+    expect(await screen.findByText('Original internal note.')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: strings.conversations.detail.editNote }),
+    );
+
+    const editBox = screen.getByLabelText(strings.conversations.detail.editNote);
+    await userEvent.clear(editBox);
+    await userEvent.type(editBox, 'My unsaved edit draft');
+
+    // Simulate another agent updating the note mid-edit while our edit session holds version 1.
+    currentNote = noteV2;
+    await queryClient.invalidateQueries({
+      queryKey: ['workspaces', WS, 'internal-notes', CID],
+    });
+    await waitFor(() => {
+      expect(noteFetchCount).toBeGreaterThanOrEqual(2);
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: strings.conversations.detail.saveNote }),
+    );
+
+    const notesSection = screen
+      .getByRole('heading', { name: strings.conversations.detail.internalNotes })
+      .closest('section');
+    if (notesSection === null) throw new Error('expected internal notes section');
+    const notesScope = within(notesSection);
+    expect(await notesScope.findByRole('alert')).toHaveTextContent(strings.app.genericError);
+    expect(screen.getByLabelText(strings.conversations.detail.editNote)).toHaveValue(
+      'My unsaved edit draft',
+    );
+
+    const patchCalls = calls.filter(
+      (call) => call.method === 'PATCH' && call.url.endsWith(`/internal-notes/${noteId}`),
+    );
+    expect(patchCalls).toHaveLength(1);
+    expect(patchCalls[0]?.body).toEqual({
+      body: 'My unsaved edit draft',
+      expectedVersion: 1,
+    });
+    expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/messages'))).toBe(
+      false,
+    );
+  });
+
+  it('exits edit mode and shows the refetched note after a successful edit', async () => {
+    const authorId = '0193a111-2222-7333-8444-555555555569';
+    const noteId = '0193a111-2222-7333-8444-555555555571';
+    const conversationId = '0193a111-2222-7333-8444-555555555568';
+    const noteV1 = {
+      id: noteId,
+      conversationId,
+      author: { id: authorId, name: 'Ada Agent' },
+      body: 'Initial internal note.',
+      version: 1,
+      createdAt: '2026-11-18T10:00:00Z',
+      updatedAt: '2026-11-18T10:00:00Z',
+      deletedAt: null,
+      deletedBy: null,
+    };
+    const noteV2 = {
+      ...noteV1,
+      body: 'Verified refund eligibility.',
+      version: 2,
+      updatedAt: '2026-11-18T10:05:00Z',
+    };
+
+    let currentNote = noteV1;
+    const calls = mockApi({
+      ...routes(),
+      [`GET /api/v1/auth/me`]: [200, { ...ME, id: authorId }],
+      [`GET /api/v1/workspaces/${WS}/conversations/${CID}/internal-notes`]: () => [
+        200,
+        [currentNote],
+      ],
+      [`PATCH /api/v1/workspaces/${WS}/conversations/${CID}/internal-notes/${noteId}`]: () => {
+        currentNote = noteV2;
+        return [200, noteV2];
+      },
+    });
+
+    renderWithQuery(<ConversationDetail workspaceId={WS} conversationId={CID} />);
+
+    expect(await screen.findByText('Initial internal note.')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: strings.conversations.detail.editNote }),
+    );
+
+    const editBox = screen.getByLabelText(strings.conversations.detail.editNote);
+    await userEvent.clear(editBox);
+    await userEvent.type(editBox, 'Verified refund eligibility.');
+    await userEvent.click(
+      screen.getByRole('button', { name: strings.conversations.detail.saveNote }),
+    );
+
+    expect(await screen.findByText('Verified refund eligibility.')).toBeInTheDocument();
+    expect(screen.queryByLabelText(strings.conversations.detail.editNote)).not.toBeInTheDocument();
+
+    const patchCalls = calls.filter(
+      (call) => call.method === 'PATCH' && call.url.endsWith(`/internal-notes/${noteId}`),
+    );
+    expect(patchCalls).toHaveLength(1);
+    expect(patchCalls[0]?.body).toEqual({
+      body: 'Verified refund eligibility.',
+      expectedVersion: 1,
     });
     expect(calls.some((call) => call.method === 'POST' && call.url.endsWith('/messages'))).toBe(
       false,

@@ -20,6 +20,9 @@ export const knowledge = {
   type: 'Type',
   types: { text: 'Text', url: 'Page', sitemap: 'Site', file: 'File' },
   status: 'Status',
+  allStatuses: 'All statuses',
+  noMatches: 'No sources match this status.',
+  resetFilter: 'Reset filter',
   statuses: {
     pending: 'Queued',
     processing: 'Indexing',

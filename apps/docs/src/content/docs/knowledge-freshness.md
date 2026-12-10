@@ -3,6 +3,10 @@ title: Knowledge freshness and versions
 description: Schedule crawls, review unreachable pages, inspect document history, and edit text sources.
 ---
 
+On the **Knowledge** page, choose a **Status** to show only sources at that stage of indexing.
+The list updates as sources change status. Choose **All statuses** to see every source again,
+or use **Reset filter** if no sources match.
+
 URL and sitemap sources can be scheduled to recrawl every day, 7 days, or 30 days. The default
 is off. A worker checks for due sources every 15 minutes and starts at most 25 sources per run;
 the normal crawl limits still apply. Change the interval in the source details page.

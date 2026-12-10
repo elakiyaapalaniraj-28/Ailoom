@@ -18,8 +18,10 @@ import { useAuditLog } from '../api';
 export function AuditLogTable({ workspaceId }: { workspaceId: string }) {
   const log = useAuditLog(workspaceId);
 
-  if (log.isError) return <FormAlert message={errorMessage(log.error)} />;
-  if (log.data === undefined) return <Skeleton className="h-32 w-full" />;
+  if (log.data === undefined) {
+    if (log.isError) return <FormAlert message={errorMessage(log.error)} />;
+    return <Skeleton className="h-32 w-full" />;
+  }
 
   const entries = log.data.pages.flatMap((page) => page.data);
   if (entries.length === 0) return <p>{strings.audit.empty}</p>;
@@ -74,14 +76,23 @@ export function AuditLogTable({ workspaceId }: { workspaceId: string }) {
           </TableBody>
         </Table>
       </div>
-      {log.hasNextPage ? (
-        <Button
-          variant="outline"
-          disabled={log.isFetchingNextPage}
-          onClick={() => void log.fetchNextPage()}
-        >
-          {strings.audit.loadMore}
-        </Button>
+      {log.isFetchNextPageError || log.hasNextPage ? (
+        <div className="space-y-2">
+          {log.isFetchNextPageError ? <FormAlert message={errorMessage(log.error)} /> : null}
+          {log.hasNextPage ? (
+            <Button
+              variant="outline"
+              disabled={log.isFetchingNextPage}
+              onClick={() => void log.fetchNextPage()}
+            >
+              {log.isFetchingNextPage
+                ? strings.audit.loadingMore
+                : log.isFetchNextPageError
+                  ? strings.audit.retry
+                  : strings.audit.loadMore}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

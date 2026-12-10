@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState } from 'react';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormAlert } from '@/components/form-alert';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/features/auth/api';
@@ -130,18 +131,26 @@ export function InternalNotes({
                       >
                         {strings.conversations.detail.editNote}
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={remove.isPending}
-                        onClick={() => {
-                          if (!window.confirm(strings.conversations.detail.confirmDeleteNote))
-                            return;
-                          remove.mutate({ noteId: note.id, expectedVersion: note.version });
+                      <ConfirmDialog
+                        trigger={
+                          <Button type="button" variant="outline">
+                            {strings.conversations.detail.deleteNote}
+                          </Button>
+                        }
+                        title={strings.conversations.detail.deleteNote}
+                        description={strings.conversations.detail.confirmDeleteNote}
+                        confirmLabel={strings.conversations.detail.deleteNote}
+                        error={
+                          remove.variables?.noteId === note.id ? errorMessage(remove.error) : null
+                        }
+                        pending={remove.isPending}
+                        onConfirm={(close) => {
+                          remove.mutate(
+                            { noteId: note.id, expectedVersion: note.version },
+                            { onSuccess: close },
+                          );
                         }}
-                      >
-                        {strings.conversations.detail.deleteNote}
-                      </Button>
+                      />
                     </div>
                   ) : null}
                 </>
@@ -185,11 +194,7 @@ export function InternalNotes({
             ? strings.conversations.detail.savingNote
             : strings.conversations.detail.addInternalNote}
         </Button>
-        <FormAlert
-          message={
-            errorMessage(create.error) ?? errorMessage(update.error) ?? errorMessage(remove.error)
-          }
-        />
+        <FormAlert message={errorMessage(create.error) ?? errorMessage(update.error)} />
       </form>
     </section>
   );
