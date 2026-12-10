@@ -45,9 +45,16 @@ See [LICENSING.md](LICENSING.md) for why the licenses differ. MIT packages must 
 
 ## Running tests
 
-| Command | Runs |
-| --- | --- |
-| `pnpm --filter @app/api test:unit <path>` | `*.spec.ts` (no database) |
+| Command                                       | Runs                                                 |
+| --------------------------------------------- | ---------------------------------------------------- |
+| `pnpm --filter @app/api test:unit <path>`     | `*.spec.ts` (no database)                            |
+| `pnpm --filter @app/api test:int <path>`      | `*.int.spec.ts` (Testcontainers Postgres)            |
+| `pnpm --filter @app/api test:e2e <path>`      | `test/e2e/**/*.e2e.spec.ts` (Nest app and Postgres)  |
+| `pnpm --filter @app/admin test <path>`        | admin unit and component tests                       |
+| `pnpm --filter @app/widget test <path>`       | widget unit tests                                    |
+| `pnpm --filter @app/eslint-config test`       | custom lint rule tests                               |
+| `pnpm e2e`                                    | Playwright against the production-like compose stack |
+| `pnpm lint` · `pnpm typecheck` · `pnpm build` | whole repository via Turborepo                       |
 
 Integration tests use a real Postgres through Testcontainers, so Docker must be running. Tests never touch the real network.
 
@@ -73,27 +80,28 @@ The full coding standards are in [architecture §7](docs/architecture.md#7-codin
 
 Questions go to [Discussions](https://github.com/li4nee/ailoom/discussions), bugs to [issues](https://github.com/li4nee/ailoom/issues), and security problems to [SECURITY.md](SECURITY.md).
 
-
 ## Docs-only first-PR walkthrough
 
-If you are updating documentation (such as pages under `apps/docs/src/content/docs/` or the [Get involved guide](apps/docs/src/content/docs/contributing.md)), you can build and preview the docs locally without setting up a database, worker, `.env` secrets, or model-provider API keys.
+If you are updating documentation, such as a page under `apps/docs/src/content/docs/` or the Get involved guide, you can build and preview the docs without setting up a database, worker, `.env` secrets, or model-provider API keys.
 
-1. **Fork and create a branch:** Fork the repository on GitHub and create a branch off `main` (for example, `docs/first-pr-walkthrough`). Do not push directly to the upstream repository.
-2. **Edit the docs:** Edit or add files under `apps/docs/src/content/docs/` (for example, adding a cross-link or note to an existing guide) and link from the Get involved guide to this walkthrough.
-3. **Run the docs dev server or build:** From the repository root (with Node.js and `pnpm` dependencies installed):
+1. **Fork and create a branch:** Fork the repository on GitHub and create a branch from `main`, such as `docs/first-pr-walkthrough`. Do not push directly to the upstream repository.
+2. **Edit a docs page:** For example, add a cross-link or a short note to an existing Markdown page under `apps/docs/src/content/docs/`.
+3. **Run the docs server and build:** From the repository root, with Node.js and the pinned `pnpm` dependencies installed, run:
 
-```bash
-pnpm --filter @app/docs dev
-pnpm --filter @app/docs build
-```
+   ```bash
+   pnpm --filter @app/docs dev
+   pnpm --filter @app/docs build
+   ```
 
-   When previewing the built docs site locally, keep in mind that the base path is configured to `/Ailoom/` in `apps/docs/astro.config.mjs`.
-4. **Run verification checks:** Run these checks from the repository root before opening your pull request:
+   The built site uses the `/Ailoom/` base path configured in `apps/docs/astro.config.mjs`.
 
-```bash
-pnpm --filter @app/docs build
-pnpm exec prettier --check CONTRIBUTING.md apps/docs/src/content/docs/contributing.md
-```
+4. **Run the docs checks:** From the repository root, run:
 
-   Repository-wide CI, Conventional Commits, and commit sign-off rules still apply—sign off commits with `git commit -s` (`Signed-off-by`).
-5. **Open a linked PR:** Push the branch to your fork, open a pull request against `main` using a valid Conventional Commit title (such as `docs(contributing): add docs-only first-PR walkthrough`), and include `Closes #143` in the PR description.
+   ```bash
+   pnpm --filter @app/docs build
+   pnpm exec prettier --check CONTRIBUTING.md apps/docs/src/content/docs/contributing.md
+   ```
+
+   Repository-wide CI requirements still apply. Sign off commits with `git commit -s` and use a Conventional Commit title.
+
+5. **Open a linked PR:** Push your branch to your fork, open a pull request against `main`, and include `Closes #<issue-number>` in its description.
