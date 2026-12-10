@@ -13,14 +13,44 @@ Thanks for helping. This guide covers setup, the workflow, and what makes a pull
 ```bash
 git clone https://github.com/li4nee/ailoom.git && cd ailoom
 corepack enable && pnpm install
-cp .env.example .env && pnpm secrets:generate   # paste the output into .env
-docker compose -f deploy/docker-compose.dev.yml up -d
+cp .env.example .env
+pnpm secrets:generate             # paste the printed values into .env
+# add the two local values below to .env here, before migrating
+docker compose -f deploy/docker-compose.dev.yml up -d --wait
 pnpm db:migrate && pnpm dev       # api on :3000 + admin dev server
 pnpm --filter @app/api dev:worker  # background jobs, in a second terminal
 ```
 
+### Fill in `.env` before the migration
+
+`.env.example` leaves the uncommented values empty, and an empty value counts as unset, so the API
+refuses to start and lists the problems. Add these two lines to `.env` before `pnpm db:migrate`:
+
+```dotenv
+PUBLIC_URL=http://localhost:3000
+DATABASE_URL=postgres://app:app@localhost:55432/app
+```
+
+- Both values come from `deploy/docker-compose.dev.yml`. That stack publishes Postgres on host port
+  55432, not 5432, so it does not clash with a Postgres already installed on your machine, and it
+  creates the user, password and database `app`. Every port is bound to `127.0.0.1` only. These
+  credentials are for local development; never reuse them elsewhere.
+- `pnpm secrets:generate` prints `AUTH_SECRET`, `WIDGET_SECRET`, `CHALLENGE_SECRET` and
+  `ENCRYPTION_KEYS`. Paste each printed value into the empty line with the same name.
+- `up -d --wait` returns when the Postgres and Mailpit healthchecks pass, so the migration finds a
+  ready database instead of failing after it starts.
+- Mailpit is optional: its web UI is at `http://localhost:8025` and SMTP listens on
+  `localhost:1025`, which `EMAIL_TRANSPORT=smtp` with `SMTP_HOST=localhost` and `SMTP_PORT=1025`
+  uses. You only need it when you want to read outgoing mail.
+
+Where each service listens locally: API on `http://localhost:3000` (the `PUBLIC_URL` above), admin
+dev server on `http://localhost:5173` (Vite's default port), the worker in its own terminal, and
+Mailpit on `http://localhost:8025`.
+
 The repository is organized as a pnpm workspace. The commands below describe the current public
-development setup; run them from the repository root.
+development setup; run them from the repository root. For the longer guides, see the
+[README](README.md) and `apps/docs/src/content/docs/getting-started.md` for setup, and
+`apps/docs/src/content/docs/configuration.md` for every variable.
 
 ## Repository tour
 

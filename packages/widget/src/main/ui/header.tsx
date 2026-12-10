@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+import { useState } from 'preact/hooks';
+
 import type { WidgetConfig } from '@app/shared';
 
 import { t } from '../i18n';
@@ -10,14 +12,32 @@ export interface HeaderProps {
 }
 
 export function Header({ config, onClose, onHandoff }: HeaderProps) {
+  const avatarUrl = config.avatarUrl;
+  // Whether the image for the current URL failed. Any change of the configured URL resets it,
+  // so a URL that failed before gets a new attempt (it may be reachable now), while
+  // re-rendering with the same failed URL keeps the initial instead of retrying.
+  const [imageFailed, setImageFailed] = useState(false);
+  const [shownUrl, setShownUrl] = useState(avatarUrl);
+  const urlChanged = shownUrl !== avatarUrl;
+  if (urlChanged) {
+    setShownUrl(avatarUrl);
+    setImageFailed(false);
+  }
+  const showImage = avatarUrl !== null && (urlChanged || !imageFailed);
   return (
     <header class="ailoom-header">
       <div class="ailoom-brand">
         <span class="ailoom-avatar" aria-hidden="true">
-          {config.avatarUrl === null ? (
-            config.displayName.slice(0, 1).toUpperCase()
+          {showImage ? (
+            <img
+              src={avatarUrl}
+              alt=""
+              onError={() => {
+                setImageFailed(true);
+              }}
+            />
           ) : (
-            <img src={config.avatarUrl} alt="" />
+            config.displayName.slice(0, 1).toUpperCase()
           )}
         </span>
         <h2>{config.displayName}</h2>

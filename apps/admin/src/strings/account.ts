@@ -21,6 +21,7 @@ export const account = {
   mfaDisableHint: 'Enter your password and a current authenticator or recovery code.',
   mfaCopy: 'Copy codes',
   mfaCopied: 'Recovery codes copied.',
+  mfaCopyFailed: 'Clipboard access is unavailable. Select the codes above and copy them manually.',
   sessionsTitle: 'Signed-in devices',
   device: 'Device',
   ip: 'IP address',

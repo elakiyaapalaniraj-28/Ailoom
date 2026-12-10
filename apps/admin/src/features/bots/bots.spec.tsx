@@ -654,6 +654,54 @@ describe('BotsList', () => {
 
     expect(await screen.findByText(strings.app.genericError)).toBeInTheDocument();
   });
+
+  const listRoute = `GET /api/v1/workspaces/${WS}/bots`;
+  const named = (id: string, name: string): BotDto => ({ ...BOT, id, name });
+  const botNames = (): string[] =>
+    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+
+  it('filters the loaded bots by name, ignoring case and spaces, in their order', async () => {
+    const calls = mockApi({
+      [listRoute]: [
+        200,
+        [named('b1', 'Sales Desk'), named('b2', 'Support'), named('b3', 'Billing desk')],
+      ],
+    });
+    renderWithQuery(asRole(ADMIN, <BotsList workspaceId={WS} />));
+
+    const search = await screen.findByLabelText(strings.bots.search);
+    expect(botNames()).toEqual(['Sales Desk', 'Support', 'Billing desk']);
+
+    await userEvent.type(search, '  DESK ');
+    expect(botNames()).toEqual(['Sales Desk', 'Billing desk']);
+    expect(screen.getByRole('link', { name: strings.bots.newBot })).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, '   ');
+    expect(botNames()).toEqual(['Sales Desk', 'Support', 'Billing desk']);
+    expect(calls.filter((call) => call.url.includes('/bots'))).toHaveLength(1);
+  });
+
+  it('says when nothing matches and clears the search', async () => {
+    mockApi({ [listRoute]: [200, [named('b1', 'Support'), named('b2', 'Sales')]] });
+    renderWithQuery(asRole(ADMIN, <BotsList workspaceId={WS} />));
+
+    await userEvent.type(await screen.findByLabelText(strings.bots.search), 'billing');
+    expect(screen.getByRole('status')).toHaveTextContent(strings.bots.noSearchMatches);
+    expect(screen.queryByText(strings.bots.empty)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: strings.bots.clearSearch }));
+    expect(screen.getByLabelText(strings.bots.search)).toHaveValue('');
+    expect(botNames()).toEqual(['Support', 'Sales']);
+  });
+
+  it('keeps the empty-workspace onboarding without a search field', async () => {
+    mockApi({ [listRoute]: [200, []] });
+    renderWithQuery(asRole(ADMIN, <BotsList workspaceId={WS} />));
+
+    expect(await screen.findByText(strings.bots.empty)).toBeInTheDocument();
+    expect(screen.queryByLabelText(strings.bots.search)).not.toBeInTheDocument();
+  });
 });
 
 describe('BotGeneralForm', () => {

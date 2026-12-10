@@ -23,7 +23,21 @@ export function MfaSettings() {
     expiresAt: string;
   } | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  const copyRecoveryCodes = async (codes: readonly string[]): Promise<void> => {
+    // Clipboard access is unavailable outside secure contexts and may be refused by the browser.
+    // The codes stay on screen either way, so a failure only asks for a manual copy.
+    const clipboard = (navigator as { clipboard?: Clipboard }).clipboard;
+    setCopyState('idle');
+    try {
+      if (clipboard === undefined) throw new Error('Clipboard unavailable');
+      await clipboard.writeText(codes.join('\n'));
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed');
+    }
+  };
 
   const begin = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,6 +58,7 @@ export function MfaSettings() {
     enable.mutate(code, {
       onSuccess: (value) => {
         setRecoveryCodes(value.recoveryCodes);
+        setCopyState('idle');
         setSetup(null);
         setCode('');
       },
@@ -84,13 +99,21 @@ export function MfaSettings() {
             type="button"
             variant="outline"
             onClick={() => {
-              void navigator.clipboard.writeText(recoveryCodes.join('\n')).then(() => {
-                setCopied(true);
-              });
+              void copyRecoveryCodes(recoveryCodes);
             }}
           >
-            {copied ? strings.account.mfaCopied : strings.account.mfaCopy}
+            {strings.account.mfaCopy}
           </Button>
+          {copyState === 'copied' ? (
+            <p role="status" className="text-sm">
+              {strings.account.mfaCopied}
+            </p>
+          ) : null}
+          {copyState === 'failed' ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {strings.account.mfaCopyFailed}
+            </p>
+          ) : null}
           <Button
             type="button"
             onClick={() => {

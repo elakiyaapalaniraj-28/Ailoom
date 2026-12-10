@@ -8,6 +8,7 @@ import { initialState, type WidgetState } from '../state';
 import { STYLES } from '../styles.css';
 import { EmailCapture } from './email-capture';
 import { Feedback } from './feedback';
+import { Header } from './header';
 import { Panel } from './panel';
 
 const CONFIG: WidgetConfig = {
@@ -309,5 +310,82 @@ describe('EmailCapture', () => {
     );
     skip?.click();
     expect(onSubmit).toHaveBeenLastCalledWith();
+  });
+});
+
+describe('Header avatar', () => {
+  function drawHeader(avatarUrl: string | null) {
+    render(
+      <Header config={{ ...CONFIG, avatarUrl }} onClose={vi.fn()} onHandoff={vi.fn()} />,
+      container,
+    );
+    return container.querySelector<HTMLElement>('.ailoom-avatar');
+  }
+
+  it('shows the initial when there is no avatar URL', () => {
+    const avatar = drawHeader(null);
+    expect(avatar?.querySelector('img')).toBeNull();
+    expect(avatar?.textContent).toBe('A');
+  });
+
+  it('falls back to the initial when the image fails, without retrying it', async () => {
+    const avatar = drawHeader('https://cdn.example/missing.png');
+    const img = avatar?.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://cdn.example/missing.png');
+    img?.dispatchEvent(new Event('error'));
+    await settle();
+    expect(avatar?.querySelector('img')).toBeNull();
+    expect(avatar?.textContent).toBe('A');
+
+    // Re-rendering with the same URL keeps the fallback.
+    drawHeader('https://cdn.example/missing.png');
+    await settle();
+    expect(container.querySelector('.ailoom-avatar img')).toBeNull();
+  });
+
+  it('tries a new URL after a failure, and shows the initial again for null', async () => {
+    drawHeader('https://cdn.example/missing.png');
+    container.querySelector('.ailoom-avatar img')?.dispatchEvent(new Event('error'));
+    await settle();
+
+    drawHeader('https://cdn.example/new.png');
+    await settle();
+    expect(container.querySelector('.ailoom-avatar img')?.getAttribute('src')).toBe(
+      'https://cdn.example/new.png',
+    );
+
+    drawHeader(null);
+    await settle();
+    expect(container.querySelector('.ailoom-avatar img')).toBeNull();
+    expect(container.querySelector('.ailoom-avatar')?.textContent).toBe('A');
+  });
+
+  it('tries a previously failed URL again after the configured URL changes', async () => {
+    const failed = 'https://cdn.example/temporarily-down.png';
+    for (const between of ['https://cdn.example/other.png', null]) {
+      drawHeader(failed);
+      await settle();
+      container.querySelector('.ailoom-avatar img')?.dispatchEvent(new Event('error'));
+      await settle();
+      expect(container.querySelector('.ailoom-avatar img')).toBeNull();
+
+      drawHeader(between);
+      await settle();
+      drawHeader(failed);
+      await settle();
+      expect(container.querySelector('.ailoom-avatar img')?.getAttribute('src')).toBe(failed);
+
+      render(null, container);
+    }
+  });
+
+  it('keeps the avatar decorative and the name and actions available', async () => {
+    const avatar = drawHeader('https://cdn.example/missing.png');
+    avatar?.querySelector('img')?.dispatchEvent(new Event('error'));
+    await settle();
+    expect(avatar?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('h2')?.textContent).toBe('Acme Help');
+    expect(container.querySelector('.ailoom-close')?.getAttribute('aria-label')).toBeTruthy();
+    expect(container.querySelector('.ailoom-human')).not.toBeNull();
   });
 });
