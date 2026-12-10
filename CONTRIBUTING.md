@@ -92,3 +92,15 @@ If you are updating documentation (such as pages under `apps/docs/src/content/do
 ```bash
 pnpm --filter @app/docs dev
 pnpm --filter @app/docs build
+```
+
+   When previewing the built docs site locally, keep in mind that the base path is configured to `/Ailoom/` in `apps/docs/astro.config.mjs`.
+4. **Run verification checks:** Run these checks from the repository root before opening your pull request:
+
+```bash
+pnpm --filter @app/docs build
+pnpm exec prettier --check CONTRIBUTING.md apps/docs/src/content/docs/contributing.md
+```
+
+   Repository-wide CI, Conventional Commits, and commit sign-off rules still apply—sign off commits with `git commit -s` (`Signed-off-by`).
+5. **Open a linked PR:** Push the branch to your fork, open a pull request against `main` using a valid Conventional Commit title (such as `docs(contributing): add docs-only first-PR walkthrough`), and include `Closes #143` in the PR description.
