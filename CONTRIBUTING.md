@@ -45,7 +45,7 @@ See [LICENSING.md](LICENSING.md) for why the licenses differ. MIT packages must 
 
 ## Running tests
 
-| Command                                       | Runs                                                 |
+ Command        |                               | Runs                                                 |
 | --------------------------------------------- | ---------------------------------------------------- |
 | `pnpm --filter @app/api test:unit <path>`     | `*.spec.ts` (no database)                            |
 | `pnpm --filter @app/api test:int <path>`      | `*.int.spec.ts` (Testcontainers Postgres)            |
@@ -79,3 +79,16 @@ The full coding standards are in [architecture §7](docs/architecture.md#7-codin
 ## Reporting problems
 
 Questions go to [Discussions](https://github.com/li4nee/ailoom/discussions), bugs to [issues](https://github.com/li4nee/ailoom/issues), and security problems to [SECURITY.md](SECURITY.md).
+
+
+## Docs-only first-PR walkthrough
+
+If you are updating documentation (such as pages under `apps/docs/src/content/docs/` or the [Get involved guide](apps/docs/src/content/docs/contributing.md)), you can build and preview the docs locally without setting up a database, worker, `.env` secrets, or model-provider API keys.
+
+1. **Fork and create a branch:** Fork the repository on GitHub and create a branch off `main` (for example, `docs/first-pr-walkthrough`). Do not push directly to the upstream repository.
+2. **Edit the docs:** Edit or add files under `apps/docs/src/content/docs/` (for example, adding a cross-link or note to an existing guide) and link from the Get involved guide to this walkthrough.
+3. **Run the docs dev server or build:** From the repository root (with Node.js and `pnpm` dependencies installed):
+
+```bash
+pnpm --filter @app/docs dev
+pnpm --filter @app/docs build
