@@ -46,7 +46,7 @@ See [LICENSING.md](LICENSING.md) for why the licenses differ. MIT packages must 
 ## Running tests
 
 | Command | Runs |
-| --------------------------------------------- | ---------------------------------------------------------------- |
+| --- | --- |
 | `pnpm --filter @app/api test:unit <path>` | `*.spec.ts` (no database) |
 
 Integration tests use a real Postgres through Testcontainers, so Docker must be running. Tests never touch the real network.
