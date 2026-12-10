@@ -45,16 +45,9 @@ See [LICENSING.md](LICENSING.md) for why the licenses differ. MIT packages must 
 
 ## Running tests
 
- Command        |                               | Runs                                                 |
-| --------------------------------------------- | ---------------------------------------------------- |
-| `pnpm --filter @app/api test:unit <path>`     | `*.spec.ts` (no database)                            |
-| `pnpm --filter @app/api test:int <path>`      | `*.int.spec.ts` (Testcontainers Postgres)            |
-| `pnpm --filter @app/api test:e2e <path>`      | `test/e2e/**/*.e2e.spec.ts` (Nest app and Postgres)  |
-| `pnpm --filter @app/admin test <path>`        | admin unit and component tests                       |
-| `pnpm --filter @app/widget test <path>`       | widget unit tests                                    |
-| `pnpm --filter @app/eslint-config test`       | custom lint rule tests                               |
-| `pnpm e2e`                                    | Playwright against the production-like compose stack |
-| `pnpm lint` · `pnpm typecheck` · `pnpm build` | whole repository via Turborepo                       |
+| Command | Runs |
+| --------------------------------------------- | ---------------------------------------------------------------- |
+| `pnpm --filter @app/api test:unit <path>` | `*.spec.ts` (no database) |
 
 Integration tests use a real Postgres through Testcontainers, so Docker must be running. Tests never touch the real network.
 
