@@ -34,13 +34,13 @@ describe('ContactSidebar privacy controls', () => {
   const route = 'DELETE /api/v1/workspaces/ws/contacts/ct1';
   const deletes = (calls: RecordedCall[]) => calls.filter((call) => call.method === 'DELETE');
 
-  function renderAsAdmin(onErased = vi.fn()) {
+  function renderAsAdmin(onErased = vi.fn(), contactDetails = contact) {
     renderWithQuery(
       // eslint-disable-next-line jsx-a11y/aria-role -- This prop is the workspace role context.
       <WorkspaceRoleProvider role="admin">
         <ContactSidebar
           workspaceId="ws"
-          contact={contact}
+          contact={contactDetails}
           history={[]}
           crmLinks={[]}
           onErased={onErased}
@@ -176,6 +176,99 @@ describe('ContactSidebar privacy controls', () => {
 
     expect(
       screen.queryByRole('button', { name: strings.conversations.detail.eraseContact }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('ContactSidebar copy actions', () => {
+  const contactWithExternalId: ConversationDetail['contact'] = {
+    ...contact,
+    externalId: 'external-123',
+  };
+
+  function renderContact(contactDetails = contactWithExternalId) {
+    renderWithQuery(
+      // eslint-disable-next-line jsx-a11y/aria-role -- This prop is the workspace role context.
+      <WorkspaceRoleProvider role="agent">
+        <ContactSidebar
+          workspaceId="ws"
+          contact={contactDetails}
+          history={[]}
+          crmLinks={[]}
+          onErased={vi.fn()}
+        />
+      </WorkspaceRoleProvider>,
+    );
+  }
+
+  it('copies the exact email and external ID and announces success', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        clipboard: { configurable: true, value: { writeText } },
+      }),
+    );
+    renderContact();
+
+    const copyButtons = screen.getAllByRole('button', { name: strings.conversations.copy });
+    await userEvent.click(copyButtons[0]!);
+    expect(writeText).toHaveBeenLastCalledWith('ada@example.com');
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.conversations.copySuccess);
+
+    await userEvent.click(copyButtons[1]!);
+    expect(writeText).toHaveBeenLastCalledWith('external-123');
+    expect(screen.getByRole('status')).toHaveTextContent(strings.conversations.copySuccess);
+  });
+
+  it('shows a recoverable message when the clipboard API is unavailable', async () => {
+    vi.stubGlobal('navigator', Object.create(navigator));
+    renderContact();
+
+    await userEvent.click(screen.getAllByRole('button', { name: strings.conversations.copy })[0]!);
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.conversations.copyFailed);
+  });
+
+  it('shows a recoverable message when writing to the clipboard is rejected', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Permission denied'));
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        clipboard: { configurable: true, value: { writeText } },
+      }),
+    );
+    renderContact();
+
+    await userEvent.click(screen.getAllByRole('button', { name: strings.conversations.copy })[0]!);
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.conversations.copyFailed);
+  });
+
+  it('clears a previous failure after a later successful copy', async () => {
+    const writeText = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Permission denied'))
+      .mockResolvedValueOnce(undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        clipboard: { configurable: true, value: { writeText } },
+      }),
+    );
+    renderContact();
+
+    const copyButton = screen.getAllByRole('button', { name: strings.conversations.copy })[0]!;
+    await userEvent.click(copyButton);
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.conversations.copyFailed);
+
+    await userEvent.click(copyButton);
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.conversations.copySuccess);
+    expect(screen.queryByText(strings.conversations.copyFailed)).not.toBeInTheDocument();
+  });
+
+  it('does not show copy buttons when the corresponding values are absent', () => {
+    renderContact({ ...contact, externalId: null, email: null });
+    expect(
+      screen.queryByRole('button', { name: strings.conversations.copy }),
     ).not.toBeInTheDocument();
   });
 });

@@ -27,8 +27,21 @@ export function ContactSidebar({
   onErased: () => void;
 }) {
   const [revealed, setRevealed] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'success' | 'failure' | null>(null);
   const canErase = hasRole(useWorkspaceRole(), 'admin');
   const erase = useDeleteContactData(workspaceId, contact.id);
+
+  const copyContactValue = async (value: string): Promise<void> => {
+    setCopyStatus(null);
+    try {
+      const clipboard = (navigator as unknown as { clipboard?: Clipboard }).clipboard;
+      if (clipboard === undefined) throw new Error('Clipboard unavailable');
+      await clipboard.writeText(value);
+      setCopyStatus('success');
+    } catch {
+      setCopyStatus('failure');
+    }
+  };
 
   return (
     <aside
@@ -45,7 +58,7 @@ export function ContactSidebar({
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => void navigator.clipboard.writeText(contact.email ?? '')}
+                onClick={() => void copyContactValue(contact.email ?? '')}
               >
                 {strings.conversations.copy}
               </Button>
@@ -60,7 +73,7 @@ export function ContactSidebar({
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => void navigator.clipboard.writeText(contact.externalId ?? '')}
+                onClick={() => void copyContactValue(contact.externalId ?? '')}
               >
                 {strings.conversations.copy}
               </Button>
@@ -97,6 +110,15 @@ export function ContactSidebar({
           <dd>{new Date(contact.lastSeenAt).toLocaleString()}</dd>
         </div>
       </dl>
+      {copyStatus === 'success' ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {strings.conversations.copySuccess}
+        </p>
+      ) : copyStatus === 'failure' ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {strings.conversations.copyFailed}
+        </p>
+      ) : null}
 
       <section className="space-y-3 border-t border-border pt-4">
         <div className="flex items-center justify-between gap-2">
