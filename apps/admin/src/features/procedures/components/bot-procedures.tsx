@@ -156,6 +156,7 @@ export function BotProcedures({ workspaceId, botId }: { workspaceId: string; bot
               </span>
             </span>
           </label>
+          <FormAlert message={setControl.error === null ? null : errorMessage(setControl.error)} />
         </section>
         {list.data.length === 0 ? (
           <p className="empty-state text-sm text-muted-foreground">{procedureStrings.empty}</p>
@@ -246,6 +247,7 @@ export function BotProcedures({ workspaceId, botId }: { workspaceId: string; bot
               </span>
             </div>
           )}
+          <FormAlert message={setEnabled.error === null ? null : errorMessage(setEnabled.error)} />
         </section>
 
         <div className="flex flex-wrap gap-2 border-t pt-6">

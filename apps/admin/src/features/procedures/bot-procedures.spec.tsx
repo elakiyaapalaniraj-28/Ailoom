@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { WorkspaceRoleProvider } from '@/components/role-gate';
 import { strings } from '@/strings';
-import { mockApi } from '@/test/fetch';
+import { apiError, mockApi } from '@/test/fetch';
 import { renderWithQuery } from '@/test/render';
 import type { Role } from '@app/shared';
 
@@ -149,5 +149,104 @@ describe('BotProcedures', () => {
     expect(await screen.findByText(strings.procedures.simulationPassed)).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'POST')).toBe(true);
     expect(screen.getByText(/invoice request completes/)).toBeInTheDocument();
+  });
+
+  it('announces a rejected workspace procedure switch and recovers on retry', async () => {
+    let controlEnabled = false;
+    let failing = true;
+    const calls = mockApi({
+      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/procedures`]: [200, []],
+      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/procedures/control`]: () => [
+        200,
+        { enabled: controlEnabled, updatedAt: null },
+      ],
+      [`PATCH /api/v1/workspaces/${WS}/bots/${BOT}/procedures/control`]: () => {
+        if (failing) return [500, apiError('procedure_control_failed')];
+        controlEnabled = true;
+        return [200, { enabled: true, updatedAt: '2026-12-04T10:00:00.000Z' }];
+      },
+    });
+    renderWithQuery(
+      <WorkspaceRoleProvider role={ADMIN}>
+        <BotProcedures workspaceId={WS} botId={BOT} />
+      </WorkspaceRoleProvider>,
+    );
+
+    const toggle = await screen.findByRole('checkbox', {
+      name: strings.procedures.workspaceSwitch,
+    });
+    await userEvent.click(toggle);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(strings.app.genericError);
+    // The switch keeps the last confirmed server state.
+    expect(toggle).not.toBeChecked();
+
+    failing = false;
+    await userEvent.click(toggle);
+
+    expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(2);
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByRole('checkbox', { name: strings.procedures.workspaceSwitch }),
+      ).toBeChecked();
+    });
+  });
+
+  it('announces a rejected procedure enable toggle and recovers on retry', async () => {
+    const published = { ...dto, publishedVersion: 1, enabled: false };
+    let enabled = false;
+    let failing = true;
+    mockApi({
+      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/procedures`]: [200, [published]],
+      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/procedures/control`]: [
+        200,
+        { enabled: false, updatedAt: null },
+      ],
+      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/procedures/${PROCEDURE}`]: () => [
+        200,
+        {
+          ...published,
+          enabled,
+          draft: null,
+          versions: [
+            {
+              version: 1,
+              config: strings.procedures.configSample,
+              createdAt: '2026-12-04T10:00:00.000Z',
+            },
+          ],
+        },
+      ],
+      [`PATCH /api/v1/workspaces/${WS}/bots/${BOT}/procedures/${PROCEDURE}/enabled`]: () => {
+        if (failing) return [500, apiError('procedure_enable_failed')];
+        enabled = true;
+        return [200, { ...published, enabled: true }];
+      },
+    });
+    renderWithQuery(
+      <WorkspaceRoleProvider role={ADMIN}>
+        <BotProcedures workspaceId={WS} botId={BOT} />
+      </WorkspaceRoleProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: /resend_invoice/ }));
+    const toggle = await screen.findByRole('checkbox', { name: strings.procedures.enable });
+    await userEvent.click(toggle);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(strings.app.genericError);
+    expect(toggle).not.toBeChecked();
+
+    failing = false;
+    await userEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('checkbox', { name: strings.procedures.enable })).toBeChecked();
+    });
   });
 });

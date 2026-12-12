@@ -45,6 +45,7 @@ export {
   AGENT_PRESENCE_LEASE_SECONDS,
   AGENT_PRESENCE_STATES,
   DEFAULT_AGENT_OPERATIONS_POLICY,
+  agentOperationsDateOverridesSchema,
   agentOperationsPolicySchema,
   agentOperationsPolicyUpdateSchema,
   agentOperationsResponseSchema,
@@ -54,6 +55,7 @@ export {
   weeklyBusinessHoursSchema,
   type AgentOperationsPolicy,
   type AgentOperationsPolicyUpdate,
+  type AgentOperationsDateOverrides,
   type AgentPresence,
   type AgentPresenceState,
   type ConversationSla,
@@ -279,6 +281,7 @@ export {
   type UploadSourceFields,
 } from './knowledge.js';
 export {
+  FRESHNESS_FILTER_STATUSES,
   documentVersionSchema,
   freshnessItemSchema,
   freshnessQuerySchema,
@@ -287,6 +290,7 @@ export {
   type DocumentVersionDto,
   type FreshnessItemDto,
   type FreshnessQuery,
+  type FreshnessStatusFilter,
   type ManualDocumentContentRequest,
   type VersionDiffDto,
 } from './freshness.js';
@@ -442,6 +446,7 @@ export { ratingSchema, type Rating } from './ratings.js';
 export {
   adminConversationSchema,
   adminMessageSchema,
+  AGENT_MESSAGE_MAX_LENGTH,
   agentMessageRequestSchema,
   conversationAssignmentRequestSchema,
   conversationAssignmentResponseSchema,

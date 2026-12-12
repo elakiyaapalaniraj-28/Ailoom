@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import { api } from '@/lib/api-client';
@@ -14,16 +14,23 @@ export const notificationsKey = (workspaceId: string) =>
 export const notificationPreferencesKey = (workspaceId: string) =>
   ['workspaces', workspaceId, 'notification-preferences'] as const;
 
-export function fetchNotifications(workspaceId: string) {
-  return api(`/v1/workspaces/${encodeURIComponent(workspaceId)}/notifications?limit=30`, {
-    schema: notificationsPageSchema,
-  });
+export function fetchNotifications(workspaceId: string, cursor?: string) {
+  const params = new URLSearchParams({ limit: '30' });
+  if (cursor !== undefined) params.set('cursor', cursor);
+  return api(
+    `/v1/workspaces/${encodeURIComponent(workspaceId)}/notifications?${params.toString()}`,
+    {
+      schema: notificationsPageSchema,
+    },
+  );
 }
 
 export function useNotifications(workspaceId: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: notificationsKey(workspaceId),
-    queryFn: () => fetchNotifications(workspaceId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => fetchNotifications(workspaceId, pageParam),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     refetchInterval: false,
   });
 }

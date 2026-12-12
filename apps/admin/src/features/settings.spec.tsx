@@ -267,6 +267,41 @@ describe('SessionsPanel', () => {
     expect(within(other).queryByText(strings.account.thisDevice)).not.toBeInTheDocument();
   });
 
+  it('revokes the selected other session, refreshes the list, and keeps the current session', async () => {
+    let sessionListRequests = 0;
+    const calls = mockApi({
+      'GET /api/v1/auth/sessions': () => {
+        sessionListRequests += 1;
+        return [
+          200,
+          sessionListRequests === 1 ? SESSIONS : SESSIONS.filter((session) => session.current),
+        ];
+      },
+      'DELETE /api/v1/auth/sessions/s2': [204],
+    });
+    renderWithQuery(<SessionsPanel onLoggedOut={vi.fn()} />);
+
+    const table = await screen.findByRole('table');
+    const otherSession = within(table).getByText('Safari').closest('tr');
+    if (otherSession === null) throw new Error('no other session row');
+    await userEvent.click(
+      within(otherSession).getByRole('button', { name: strings.account.revoke }),
+    );
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(true);
+      expect(within(table).queryByText('Safari')).not.toBeInTheDocument();
+      const currentSession = within(table).getByText('Firefox').closest('tr');
+      if (currentSession === null) throw new Error('no current session row');
+      expect(within(currentSession).getByText(strings.account.thisDevice)).toBeInTheDocument();
+    });
+
+    expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.url)).toEqual([
+      '/api/v1/auth/sessions/s2',
+    ]);
+    expect(sessionListRequests).toBe(2);
+  });
+
   it('"Log out everywhere" calls /logout-all, then hands over to the login page', async () => {
     const calls = mockApi({
       'GET /api/v1/auth/sessions': [200, SESSIONS],

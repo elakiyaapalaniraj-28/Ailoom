@@ -59,4 +59,40 @@ describe('agent operations policy', () => {
       }).success,
     ).toBe(true);
   });
+
+  it('defaults date exceptions for policies saved before the field existed', () => {
+    const oldPolicy = structuredClone(DEFAULT_AGENT_OPERATIONS_POLICY);
+    delete (oldPolicy.sla as Partial<typeof oldPolicy.sla>).dateOverrides;
+    expect(agentOperationsPolicySchema.parse(oldPolicy).sla.dateOverrides).toEqual([]);
+  });
+
+  it('validates unique local dates and non-overlapping same-day exception hours', () => {
+    const policy = structuredClone(DEFAULT_AGENT_OPERATIONS_POLICY);
+    policy.sla.dateOverrides = [
+      {
+        date: '2026-12-24',
+        intervals: [
+          { start: '09:00', end: '12:00' },
+          { start: '13:00', end: '17:00' },
+        ],
+      },
+      { date: '2026-12-25', intervals: [] },
+    ];
+    expect(agentOperationsPolicySchema.safeParse(policy).success).toBe(true);
+
+    const duplicateDate = structuredClone(policy);
+    duplicateDate.sla.dateOverrides[1]!.date = '2026-12-24';
+    expect(agentOperationsPolicySchema.safeParse(duplicateDate).success).toBe(false);
+
+    const overlappingIntervals = structuredClone(policy);
+    overlappingIntervals.sla.dateOverrides[0]!.intervals[1] = {
+      start: '11:00',
+      end: '14:00',
+    };
+    expect(agentOperationsPolicySchema.safeParse(overlappingIntervals).success).toBe(false);
+
+    const overnightException = structuredClone(policy);
+    overnightException.sla.dateOverrides[0]!.intervals = [{ start: '22:00', end: '02:00' }];
+    expect(agentOperationsPolicySchema.safeParse(overnightException).success).toBe(false);
+  });
 });

@@ -29,8 +29,16 @@ Choose a provider guide for its credential setup, access requirements, and a saf
 - [Pipedrive](/integrations/pipedrive/) — connect with a personal API token, or configure OAuth.
 - [Intercom](/integrations/intercom/) — use a private app token for your own workspace, or configure
   OAuth when each customer connects their own workspace.
+- [Zoho CRM](/integrations/zoho/) — choose the API origin for the correct data center before OAuth
+  or manual bearer-token setup.
+- [Zendesk](/integrations/zendesk/) — use OAuth for contact sync or manual credentials for the
+  optional private handoff-ticket and status-callback flow.
+- [Microsoft Dynamics 365](/integrations/dynamics-365/) — use delegated OAuth or a manually supplied
+  bearer token for beta Dataverse contact delivery.
+- [Freshdesk](/integrations/freshdesk/) — connect with an API key for beta contact-only delivery; no
+  Freshdesk OAuth, ticket, or transcript delivery is available.
 
-The basic delivery path is the same for all three:
+The contact delivery path follows the same workflow:
 
 ```mermaid
 flowchart LR

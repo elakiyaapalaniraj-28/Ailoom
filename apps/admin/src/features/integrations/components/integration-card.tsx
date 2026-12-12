@@ -70,7 +70,11 @@ export function IntegrationCard({
         {integration.lastError ? (
           <p className="text-sm text-destructive">{integration.lastError}</p>
         ) : null}
-        {testResult ? (
+        {test.isError ? (
+          <p className="text-sm text-destructive" role="alert">
+            {strings.integrations.testRequestError}
+          </p>
+        ) : testResult ? (
           <p
             className={testResult.ok ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}
           >

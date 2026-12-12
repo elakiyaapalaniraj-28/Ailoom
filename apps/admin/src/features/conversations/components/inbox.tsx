@@ -51,6 +51,7 @@ export function Inbox({
     filters.assignedTo,
     filters.priority,
     filters.tag,
+    filters.hasAttachments,
     filters.q,
     filters.cursor,
   ]);

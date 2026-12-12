@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { type DataSource } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 
 import {
@@ -11,11 +11,11 @@ import {
   type AgentPresenceState,
 } from '@app/shared';
 
-import { Clock } from '../../common/clock';
+import { type Clock } from '../../common/clock';
 import { AUDIT_LOG, type AuditWriter } from '../../common/ports/audit';
 import { asUserId, type UserId, type WorkspaceId } from '../../db/ids';
-import { NotificationsService } from '../notifications';
-import { AgentOperationsRepository, type SlaBreach } from './agent-operations.repository';
+import { type NotificationsService } from '../notifications';
+import { type AgentOperationsRepository, type SlaBreach } from './agent-operations.repository';
 import { addBusinessMinutes } from './agent-operations.sla';
 
 export interface HandoffAvailability {
@@ -87,7 +87,13 @@ export class AgentOperationsService {
     const { sla } = policy;
     // Adding zero business minutes resolves to now when the schedule is open, or the next
     // opening otherwise. An empty schedule is the existing 24/7 convention.
-    const nextOpenAt = addBusinessMinutes(now, 0, sla.timeZone, sla.businessHours);
+    const nextOpenAt = addBusinessMinutes(
+      now,
+      0,
+      sla.timeZone,
+      sla.businessHours,
+      sla.dateOverrides,
+    );
     if (nextOpenAt === null) {
       throw new Error('A zero-minute business-hours lookup must resolve.');
     }
@@ -99,7 +105,13 @@ export class AgentOperationsService {
         ? outsideBusinessHours
           ? nextOpenAt
           : null
-        : addBusinessMinutes(now, firstResponseMinutes, sla.timeZone, sla.businessHours);
+        : addBusinessMinutes(
+            now,
+            firstResponseMinutes,
+            sla.timeZone,
+            sla.businessHours,
+            sla.dateOverrides,
+          );
 
     return {
       available: hasOnlineAgent && !outsideBusinessHours,

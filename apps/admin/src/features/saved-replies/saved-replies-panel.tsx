@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { FormAlert } from '@/components/form-alert';
 import { hasRole, useWorkspaceRole } from '@/components/role-gate';
@@ -23,7 +23,11 @@ export function SavedRepliesPanel({ workspaceId }: { workspaceId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const replies = useSavedReplies(workspaceId, { includeArchived });
+  const [search, setSearch] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const query = search.trim();
+  const hasSearch = query !== '';
+  const replies = useSavedReplies(workspaceId, { includeArchived, q: query });
   const create = useCreateSavedReply(workspaceId);
   const update = useUpdateSavedReply(workspaceId);
   const archive = useArchiveSavedReply(workspaceId);
@@ -32,6 +36,9 @@ export function SavedRepliesPanel({ workspaceId }: { workspaceId: string }) {
   const mutationError = [create.error, update.error, archive.error, reorder.error].find(
     (error) => error !== null,
   );
+  const activeIds = (replies.data ?? [])
+    .filter((reply) => reply.archivedAt === null)
+    .map((reply) => reply.id);
 
   if (!isAdmin) return <p role="status">{strings.savedReplies.adminOnly}</p>;
 
@@ -101,6 +108,19 @@ export function SavedRepliesPanel({ workspaceId }: { workspaceId: string }) {
         </div>
       </form>
       <FormAlert message={errorMessage(mutationError)} />
+      <div className="space-y-2">
+        <Label htmlFor="saved-reply-search">{strings.savedReplies.search}</Label>
+        <Input
+          id="saved-reply-search"
+          ref={searchInput}
+          type="search"
+          maxLength={100}
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+          }}
+        />
+      </div>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -111,11 +131,28 @@ export function SavedRepliesPanel({ workspaceId }: { workspaceId: string }) {
         />
         {strings.savedReplies.showArchived}
       </label>
+      {hasSearch && replies.data !== undefined ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <p role="status">
+            {replies.data.length === 0
+              ? strings.savedReplies.noSearchResults
+              : strings.savedReplies.searchReorderHint}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setSearch('');
+              searchInput.current?.focus();
+            }}
+          >
+            {strings.savedReplies.clearSearch}
+          </Button>
+        </div>
+      ) : null}
       <ol className="space-y-3">
         {(replies.data ?? []).map((reply) => {
-          const activeIds = (replies.data ?? [])
-            .filter((item) => item.archivedAt === null)
-            .map((item) => item.id);
           const activeIndex = activeIds.indexOf(reply.id);
           return (
             <li
@@ -136,7 +173,7 @@ export function SavedRepliesPanel({ workspaceId }: { workspaceId: string }) {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={activeIndex === 0 || reorder.isPending}
+                    disabled={hasSearch || activeIndex === 0 || reorder.isPending}
                     onClick={() => {
                       const ids = [...activeIds];
                       [ids[activeIndex - 1], ids[activeIndex]] = [

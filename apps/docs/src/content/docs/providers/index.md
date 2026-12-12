@@ -40,3 +40,9 @@ The fallback receives the same prompt, temperature, and output limit. Traces nam
 answered and preserve the primary model and failure code. Usage and cost are attributed to the
 answering model. A credential cannot be deleted while a live bot uses it as either its primary or
 fallback chat credential.
+
+AiLoom uses reviewed catalog metadata for model capabilities such as image input. A successful
+connection test does not prove that a model accepts images. For visitor attachments, the bot's
+primary model and any configured fallback or economy model must all be cataloged as vision-capable.
+See [Customer uploads: model compatibility](/customer-uploads/#model-compatibility) for the check
+and what to change when the attachment setting is unavailable.

@@ -73,9 +73,18 @@ describe('agent operations endpoints', () => {
         maxOpenConversationsPerAgent: 5,
         eligibleRoles: ['agent', 'admin', 'owner'],
       },
-      sla: DEFAULT_AGENT_OPERATIONS_POLICY.sla,
+      sla: {
+        ...DEFAULT_AGENT_OPERATIONS_POLICY.sla,
+        dateOverrides: [{ date: '2026-12-25', intervals: [] }],
+      },
     };
     await owner.put(path).send(update).expect(200);
+    await agent.get(path).expect(403);
+    const visibleToAgent = await agent.get(`${path}/date-overrides`).expect(200);
+    expect(visibleToAgent.body).toEqual({
+      timeZone: 'UTC',
+      dateOverrides: [{ date: '2026-12-25', intervals: [] }],
+    });
     await agent.put(path).send(update).expect(403);
 
     const forbiddenWorkspace = await otherOwner.get(path);

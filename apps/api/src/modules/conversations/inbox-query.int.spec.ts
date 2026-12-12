@@ -139,6 +139,54 @@ describe('InboxQuery', () => {
     expect(other.data).toEqual([]);
   });
 
+  it('filters conversations with and without workspace-scoped attachments', async () => {
+    const { workspaceId, userId } = await seed(3);
+    const conversations = await ds.query<{ id: string; bot_id: string; contact_id: string }[]>(
+      `SELECT id, bot_id, contact_id
+         FROM conversations
+        WHERE workspace_id = $1
+        ORDER BY last_message_at ASC`,
+      [workspaceId],
+    );
+    const attachedConversation = conversations[0];
+    if (attachedConversation === undefined) throw new Error('no seeded conversation');
+
+    const { id: fileId } = await one<{ id: string }>(
+      `INSERT INTO files (workspace_id, storage_key, filename, mime_type, size_bytes, sha256)
+       VALUES ($1, $2, 'inbox.txt', 'text/plain', 1, 'test-hash')
+       RETURNING id`,
+      [workspaceId, `${workspaceId}/inbox-filter-upload`],
+    );
+    await ds.query(
+      `INSERT INTO customer_uploads
+         (file_id, workspace_id, bot_id, contact_id, conversation_id, sensitive_consent,
+          scanned_at, expires_at)
+       VALUES ($1, $2, $3, $4, $5, true, now(), now() + interval '1 day')`,
+      [
+        fileId,
+        workspaceId,
+        attachedConversation.bot_id,
+        attachedConversation.contact_id,
+        attachedConversation.id,
+      ],
+    );
+
+    const withAttachments = await inbox.search(
+      workspaceId,
+      { limit: 10, hasAttachments: 'true' },
+      userId,
+    );
+    const withoutAttachments = await inbox.search(
+      workspaceId,
+      { limit: 10, hasAttachments: 'false' },
+      userId,
+    );
+
+    expect(withAttachments.data.map((row) => row.id)).toEqual([attachedConversation.id]);
+    expect(withoutAttachments.data).toHaveLength(2);
+    expect(withoutAttachments.data.map((row) => row.id)).not.toContain(attachedConversation.id);
+  });
+
   it('updates tags transactionally and unwraps PostgreSQL UPDATE RETURNING rows', async () => {
     const { workspaceId, userId } = await seed(1);
     const rows = await ds.query<{ id: string }[]>(

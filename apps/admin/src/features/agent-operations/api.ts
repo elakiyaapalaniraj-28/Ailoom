@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { api } from '@/lib/api-client';
 import {
+  agentOperationsDateOverridesSchema,
   agentOperationsPolicySchema,
   agentPresenceSchema,
   agentPresenceUpdateSchema,
@@ -12,14 +13,27 @@ import {
 } from '@app/shared';
 
 const policyKey = (workspaceId: string) => ['workspaces', workspaceId, 'agent-operations'] as const;
+const dateOverridesKey = (workspaceId: string) =>
+  ['workspaces', workspaceId, 'agent-operations', 'date-overrides'] as const;
 const presenceKey = (workspaceId: string) => ['workspaces', workspaceId, 'agent-presence'] as const;
 
-export function useAgentOperationsPolicy(workspaceId: string, enabled: boolean) {
+export function useAgentOperationsPolicy(workspaceId: string, enabled = true) {
   return useQuery({
     queryKey: policyKey(workspaceId),
     queryFn: () =>
       api(`/v1/workspaces/${workspaceId}/agent-operations`, {
         schema: agentOperationsPolicySchema,
+      }),
+    enabled,
+  });
+}
+
+export function useAgentOperationsDateOverrides(workspaceId: string, enabled = true) {
+  return useQuery({
+    queryKey: dateOverridesKey(workspaceId),
+    queryFn: () =>
+      api(`/v1/workspaces/${workspaceId}/agent-operations/date-overrides`, {
+        schema: agentOperationsDateOverridesSchema,
       }),
     enabled,
   });

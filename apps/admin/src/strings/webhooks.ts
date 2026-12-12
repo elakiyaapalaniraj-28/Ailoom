@@ -29,6 +29,8 @@ export const webhooks = {
   deliveries: 'Recent deliveries',
   noDeliveries: 'No deliveries yet.',
   replay: 'Replay',
+  replayFailed: (detail: string | null) =>
+    detail ? `Could not replay delivery: ${detail}` : 'Could not replay delivery.',
   attempts: 'attempts',
   deliveryStatus: {
     pending: 'Pending',

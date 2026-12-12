@@ -136,6 +136,151 @@ describe('knowledge sources api', () => {
     expect(codeOf(ftp.body)).toBe('validation_failed');
   });
 
+  it('filters freshness rows before pagination and preserves the legacy all result', async () => {
+    const sourceResponse = await owner
+      .post(url())
+      .send({ type: 'text', title: 'Freshness fixtures', body: 'Synthetic test content.' });
+    expect(sourceResponse.status).toBe(201);
+    const sourceId = (sourceResponse.body as SourceBody).id;
+
+    const otherCredentialResponse = await owner
+      .post(`/api/v1/workspaces/${workspaceId}/credentials`)
+      .send({ provider: 'mock', label: 'Other chat' });
+    expect(otherCredentialResponse.status).toBe(201);
+    const otherCredentialId = (otherCredentialResponse.body as { id: string }).id;
+    const otherBotResponse = await owner.post(`/api/v1/workspaces/${workspaceId}/bots`).send({
+      name: 'Other bot',
+      chatCredentialId: otherCredentialId,
+      chatModel: 'mock-chat',
+    });
+    expect(otherBotResponse.status).toBe(201);
+    const otherBotId = (otherBotResponse.body as { id: string }).id;
+    const otherSourceResponse = await owner
+      .post(`/api/v1/workspaces/${workspaceId}/bots/${otherBotId}/sources`)
+      .send({ type: 'text', title: 'Other freshness fixtures', body: 'Synthetic test content.' });
+    expect(otherSourceResponse.status).toBe(201);
+    const otherSourceId = (otherSourceResponse.body as SourceBody).id;
+
+    const insertDocument = async (
+      documentBotId: string,
+      documentSourceId: string,
+      title: string,
+      status: 'active' | 'unreachable' | 'removed',
+      daysAgo: number,
+    ): Promise<string> => {
+      const [row] = await t.ds.query<{ id: string }[]>(
+        `INSERT INTO documents (
+           workspace_id, bot_id, source_id, title, status, last_checked_at, unreachable_since
+         ) VALUES (
+           $1, $2, $3, $4, $5::document_status, now() - ($6 * interval '1 day'), $7
+         ) RETURNING id`,
+        [
+          workspaceId,
+          documentBotId,
+          documentSourceId,
+          title,
+          status,
+          daysAgo,
+          status === 'unreachable' ? new Date() : null,
+        ],
+      );
+      if (row === undefined) throw new Error(`Could not insert synthetic document: ${title}`);
+      return row.id;
+    };
+
+    const activeOld = await insertDocument(botId, sourceId, 'Old active page', 'active', 91);
+    await t.ds.query(
+      `INSERT INTO documents (
+         workspace_id, bot_id, source_id, title, status, last_checked_at
+       )
+       SELECT $1, $2, $3, 'Recent page ' || n, 'active', now() - interval '1 day'
+         FROM generate_series(1, 51) AS rows(n)`,
+      [workspaceId, botId, sourceId],
+    );
+    await insertDocument(botId, sourceId, 'Recently checked active page', 'active', 1);
+    const unreachableRecent = await insertDocument(
+      botId,
+      sourceId,
+      'Recently unreachable page',
+      'unreachable',
+      1,
+    );
+    const removedRecent = await insertDocument(
+      botId,
+      sourceId,
+      'Recently removed page',
+      'removed',
+      1,
+    );
+    const removedOld = await insertDocument(botId, sourceId, 'Old removed page', 'removed', 120);
+    const otherBotStale = await insertDocument(
+      otherBotId,
+      otherSourceId,
+      'Other bot old active page',
+      'active',
+      91,
+    );
+    const freshnessUrl = `/api/v1/workspaces/${workspaceId}/knowledge/freshness`;
+
+    const legacyAll = await owner.get(`${freshnessUrl}?days=90`);
+    const explicitAll = await owner.get(`${freshnessUrl}?days=90&status=all`);
+    expect(legacyAll.status).toBe(200);
+    expect(explicitAll.status).toBe(200);
+    const legacyIds = (legacyAll.body as { data: { documentId: string }[] }).data.map(
+      (item) => item.documentId,
+    );
+    const allIds = (explicitAll.body as { data: { documentId: string }[] }).data.map(
+      (item) => item.documentId,
+    );
+    expect(new Set(allIds)).toEqual(
+      new Set([activeOld, otherBotStale, unreachableRecent, removedOld]),
+    );
+    expect(allIds).toEqual(legacyIds);
+
+    const stale = await owner.get(`${freshnessUrl}?days=90&status=stale&botId=${botId}`);
+    expect(stale.status).toBe(200);
+    expect(
+      (stale.body as { data: { documentId: string }[] }).data.map((item) => item.documentId),
+    ).toEqual([activeOld]);
+
+    const staleForOtherBot = await owner.get(
+      `${freshnessUrl}?days=90&status=stale&botId=${otherBotId}`,
+    );
+    expect(staleForOtherBot.status).toBe(200);
+    expect(
+      (staleForOtherBot.body as { data: { documentId: string }[] }).data.map(
+        (item) => item.documentId,
+      ),
+    ).toEqual([otherBotStale]);
+
+    const unreachable = await owner.get(`${freshnessUrl}?days=90&status=unreachable`);
+    expect(unreachable.status).toBe(200);
+    expect(
+      (unreachable.body as { data: { documentId: string }[] }).data.map((item) => item.documentId),
+    ).toEqual([unreachableRecent]);
+
+    const removed = await owner.get(`${freshnessUrl}?days=90&status=removed`);
+    expect(removed.status).toBe(200);
+    expect(
+      new Set(
+        (removed.body as { data: { documentId: string }[] }).data.map((item) => item.documentId),
+      ),
+    ).toEqual(new Set([removedRecent, removedOld]));
+
+    const noMatches = await owner.get(
+      `${freshnessUrl}?days=90&status=stale&botId=ffffffff-ffff-4fff-8fff-ffffffffffff`,
+    );
+    expect(noMatches.status).toBe(200);
+    expect(noMatches.body as { data: unknown[]; nextCursor: string | null }).toEqual({
+      data: [],
+      nextCursor: null,
+    });
+
+    const invalidStatus = await owner.get(`${freshnessUrl}?status=deleted`);
+    expect(invalidStatus.status).toBe(400);
+    expect(codeOf(invalidStatus.body)).toBe('validation_failed');
+  });
+
   it('accepts a PDF upload and stores the blob under a workspace key', async () => {
     const res = await owner
       .post(url('/upload'))

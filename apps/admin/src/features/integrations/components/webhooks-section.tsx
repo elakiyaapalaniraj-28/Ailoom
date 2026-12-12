@@ -238,6 +238,11 @@ export function WebhookCard({
           <h3 className="text-sm font-medium">{strings.webhooks.deliveries}</h3>
           {deliveries.isPending ? <Skeleton className="mt-3 h-10 w-full" /> : null}
           {deliveries.isError ? <FormAlert message={errorMessage(deliveries.error)} /> : null}
+          {replay.isError ? (
+            <div className="mt-2">
+              <FormAlert message={strings.webhooks.replayFailed(errorMessage(replay.error))} />
+            </div>
+          ) : null}
           {deliveries.data?.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">{strings.webhooks.noDeliveries}</p>
           ) : (

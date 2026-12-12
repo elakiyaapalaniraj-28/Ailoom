@@ -9,9 +9,12 @@ import { pageQuerySchema } from './pagination.js';
 import { ratingSchema } from './ratings.js';
 import { agentReviewSchema } from './suggestions.js';
 
+/** Maximum characters in an agent's reply, after trimming. */
+export const AGENT_MESSAGE_MAX_LENGTH = 4_000;
+
 /** `POST …/conversations/:conversationId/messages`: an agent's reply. */
 export const agentMessageRequestSchema = z.object({
-  content: z.string().trim().min(1).max(4_000),
+  content: z.string().trim().min(1).max(AGENT_MESSAGE_MAX_LENGTH),
 });
 
 /** Filters accepted by `GET /api/v1/workspaces/:workspaceId/conversations`. */
@@ -28,6 +31,7 @@ export const conversationInboxQuerySchema = pageQuerySchema.extend({
     .max(32)
     .regex(/^[a-z0-9][a-z0-9-]*$/)
     .optional(),
+  hasAttachments: z.enum(['true', 'false']).optional(),
   q: z.string().trim().min(1).max(500).optional(),
 });
 

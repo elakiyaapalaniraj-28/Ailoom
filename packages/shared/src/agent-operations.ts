@@ -25,6 +25,56 @@ const businessWindowSchema = z
   .object({ start: minuteOfDaySchema, end: minuteOfDaySchema })
   .strict();
 
+const dateOverrideSchema = z
+  .object({
+    date: z.iso.date(),
+    intervals: z.array(businessWindowSchema).max(4),
+  })
+  .strict()
+  .superRefine(({ intervals }, context) => {
+    const ranges = intervals.map(({ start, end }, index) => {
+      const startMinute = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
+      const endMinute = Number(end.slice(0, 2)) * 60 + Number(end.slice(3));
+      if (startMinute >= endMinute) {
+        context.addIssue({
+          code: 'custom',
+          path: ['intervals', index],
+          message: 'Date override intervals must start and end on the same date.',
+        });
+      }
+      return { startMinute, endMinute };
+    });
+    for (const [index, range] of ranges.entries()) {
+      for (const other of ranges.slice(index + 1)) {
+        if (range.startMinute < other.endMinute && other.startMinute < range.endMinute) {
+          context.addIssue({
+            code: 'custom',
+            path: ['intervals'],
+            message: 'Date override intervals may not overlap.',
+          });
+          break;
+        }
+      }
+    }
+  });
+
+const dateOverridesSchema = z
+  .array(dateOverrideSchema)
+  .max(366)
+  .superRefine((overrides, context) => {
+    const dates = new Set<string>();
+    for (const [index, { date }] of overrides.entries()) {
+      if (dates.has(date)) {
+        context.addIssue({
+          code: 'custom',
+          path: [index, 'date'],
+          message: 'Only one override is allowed for each date.',
+        });
+      }
+      dates.add(date);
+    }
+  });
+
 export const agentPresenceUpdateSchema = z.object({
   state: z.enum(AGENT_PRESENCE_STATES),
 });
@@ -76,6 +126,7 @@ export const agentOperationsPolicySchema = z
       .object({
         timeZone: timeZoneSchema,
         businessHours: weeklyBusinessHoursSchema,
+        dateOverrides: dateOverridesSchema.default([]),
         targets: z
           .record(
             z.enum(PRIORITIES),
@@ -149,6 +200,7 @@ export const DEFAULT_AGENT_OPERATIONS_POLICY: z.infer<typeof agentOperationsPoli
   sla: {
     timeZone: 'UTC',
     businessHours: noBusinessHours,
+    dateOverrides: [],
     targets: {
       low: { firstResponseMinutes: null, resolutionMinutes: null },
       normal: { firstResponseMinutes: null, resolutionMinutes: null },
@@ -216,6 +268,13 @@ export const agentOperationsResponseSchema = z.object({
   policy: agentOperationsPolicySchema,
 });
 
+export const agentOperationsDateOverridesSchema = z
+  .object({
+    timeZone: timeZoneSchema,
+    dateOverrides: dateOverridesSchema,
+  })
+  .strict();
+
 export const conversationSlaSchema = z.object({
   firstResponseDueAt: z.iso.datetime().nullable(),
   resolutionDueAt: z.iso.datetime().nullable(),
@@ -227,4 +286,5 @@ export type AgentPresenceState = (typeof AGENT_PRESENCE_STATES)[number];
 export type AgentPresence = z.infer<typeof agentPresenceSchema>;
 export type AgentOperationsPolicy = z.infer<typeof agentOperationsPolicySchema>;
 export type AgentOperationsPolicyUpdate = z.infer<typeof agentOperationsPolicyUpdateSchema>;
+export type AgentOperationsDateOverrides = z.infer<typeof agentOperationsDateOverridesSchema>;
 export type ConversationSla = z.infer<typeof conversationSlaSchema>;

@@ -14,6 +14,10 @@ addresses are blocked by default; see [Provider URL policy](/security/#provider-
 before pointing at an internal service.
 
 Model names are passed through to the endpoint, so use the exact ID that gateway expects.
+AiLoom uses its reviewed model catalog for capability checks: an unknown custom ID is not assumed
+to accept images, even if the gateway supports image inputs. If you want to enable visitor
+attachments, choose a model ID marked as vision-capable in AiLoom's catalog for every configured
+chat route. See [Customer uploads: model compatibility](/customer-uploads/#model-compatibility).
 
 ## Azure OpenAI v1
 

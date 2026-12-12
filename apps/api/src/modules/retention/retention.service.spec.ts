@@ -62,6 +62,7 @@ describe('RetentionService', () => {
       { name: 'conversation.retention', payload: { olderThanDays: 60 }, startAfter: 5 },
       { name: 'trace.retention', payload: { olderThanDays: 90 }, startAfter: 10 },
       { name: 'notification.retention', payload: {}, startAfter: 15 },
+      { name: 'customer_upload.retention', payload: {}, startAfter: 20 },
     ]);
   });
 
@@ -78,7 +79,10 @@ describe('RetentionService', () => {
     await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
     service.onApplicationShutdown();
 
-    expect(calls).toEqual([{ name: 'notification.retention', payload: {}, startAfter: 15 }]);
+    expect(calls).toEqual([
+      { name: 'notification.retention', payload: {}, startAfter: 15 },
+      { name: 'customer_upload.retention', payload: {}, startAfter: 20 },
+    ]);
   });
 
   it('enqueues again only at the next 03:00 UTC', async () => {
@@ -92,15 +96,15 @@ describe('RetentionService', () => {
     service.onApplicationBootstrap();
     clock.advance(60 * 60 * 1_000);
     await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
 
     clock.advance(23 * 60 * 60 * 1_000);
     await vi.advanceTimersByTimeAsync(23 * 60 * 60 * 1_000);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
 
     clock.advance(60 * 60 * 1_000);
     await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(6);
     service.onApplicationShutdown();
   });
 
@@ -118,7 +122,7 @@ describe('RetentionService', () => {
 
     clock.advance(60 * 1_000);
     await vi.advanceTimersByTimeAsync(60 * 1_000);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     service.onApplicationShutdown();
   });
 });

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,12 +18,21 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 import { WorkspaceRoleProvider } from '@/components/role-gate';
 import { strings } from '@/strings';
-import { mockApi } from '@/test/fetch';
+import { apiError, mockApi } from '@/test/fetch';
 import { renderWithQuery } from '@/test/render';
-import { type DocumentViewDto, type Role, type SourceDetailDto, type SourceDto } from '@app/shared';
+import {
+  type BotDto,
+  type DocumentViewDto,
+  type FreshnessItemDto,
+  type FreshnessQuery,
+  type Role,
+  type SourceDetailDto,
+  type SourceDto,
+} from '@app/shared';
 
 import { AddSourceDialog } from './components/add-source-dialog';
 import { DocumentViewer } from './components/document-viewer';
+import { FreshnessReport } from './components/freshness-report';
 import { SourceStatus } from './components/source-status';
 import { SourcesTable } from './components/sources-table';
 import { WarningList } from './components/warning-list';
@@ -300,14 +310,537 @@ describe('document viewer', () => {
 });
 
 describe('source detail', () => {
+  const sourcePath = `GET /api/v1/workspaces/${WS}/bots/${BOT}/sources/s1`;
+
   it('links each document to its viewer', async () => {
     mockApi({
-      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/sources/s1`]: [200, DETAIL],
+      [sourcePath]: [200, DETAIL],
     });
     const { SourceDetail } = await import('./components/source-detail');
     renderWithQuery(asRole('agent', <SourceDetail workspaceId={WS} botId={BOT} sourceId="s1" />));
 
     expect(await screen.findByText('Refund policy')).toBeInTheDocument();
     expect(screen.getByText('2 chunks')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: strings.knowledge.loadMore })).toBeNull();
+  });
+
+  it('paginates documents with Load more and hides the button at end of list', async () => {
+    const baseDoc = DETAIL.documents[0] ?? {
+      id: 'd1',
+      url: null,
+      title: 'Refund policy',
+      status: 'active' as const,
+      warnings: [],
+      chunkCount: 2,
+      lastSyncedAt: '2026-01-02T00:00:00.000Z',
+      lastCheckedAt: null,
+      unreachableSince: null,
+    };
+    const page1: SourceDetailDto = {
+      ...DETAIL,
+      documents: [
+        { ...baseDoc, id: 'd1', title: 'Doc page 1-A' },
+        { ...baseDoc, id: 'd2', title: 'Doc page 1-B' },
+      ],
+      nextCursor: 'cursor-1',
+    };
+    const page2: SourceDetailDto = {
+      ...DETAIL,
+      documents: [{ ...baseDoc, id: 'd3', title: 'Doc page 2-A' }],
+      nextCursor: null,
+    };
+    const calls = mockApi({
+      [sourcePath]: (call) => (call.url.includes('cursor=cursor-1') ? [200, page2] : [200, page1]),
+    });
+    const { SourceDetail } = await import('./components/source-detail');
+    renderWithQuery(asRole('agent', <SourceDetail workspaceId={WS} botId={BOT} sourceId="s1" />));
+
+    expect(await screen.findByText('Doc page 1-A')).toBeInTheDocument();
+    expect(screen.getByText('Doc page 1-B')).toBeInTheDocument();
+
+    const loadMore = screen.getByRole('button', { name: strings.knowledge.loadMore });
+    await userEvent.click(loadMore);
+
+    expect(await screen.findByText('Doc page 2-A')).toBeInTheDocument();
+    const links = within(screen.getByRole('list'))
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(links).toEqual(['Doc page 1-A', 'Doc page 1-B', 'Doc page 2-A']);
+    expect(screen.queryByRole('button', { name: strings.knowledge.loadMore })).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual([
+      `/api/v1/workspaces/${WS}/bots/${BOT}/sources/s1`,
+      `/api/v1/workspaces/${WS}/bots/${BOT}/sources/s1?cursor=cursor-1`,
+    ]);
+  });
+
+  it('keeps rendered documents visible on page error and retries', async () => {
+    const baseDoc = DETAIL.documents[0] ?? {
+      id: 'd1',
+      url: null,
+      title: 'Refund policy',
+      status: 'active' as const,
+      warnings: [],
+      chunkCount: 2,
+      lastSyncedAt: '2026-01-02T00:00:00.000Z',
+      lastCheckedAt: null,
+      unreachableSince: null,
+    };
+    const page1: SourceDetailDto = {
+      ...DETAIL,
+      documents: [{ ...baseDoc, id: 'd1', title: 'Doc page 1' }],
+      nextCursor: 'cursor-1',
+    };
+    const page2: SourceDetailDto = {
+      ...DETAIL,
+      documents: [{ ...baseDoc, id: 'd2', title: 'Doc page 2' }],
+      nextCursor: null,
+    };
+    let nextAttempts = 0;
+    mockApi({
+      [sourcePath]: (call) => {
+        if (!call.url.includes('cursor=cursor-1')) return [200, page1];
+        nextAttempts += 1;
+        return nextAttempts === 1 ? [500, apiError('internal_error')] : [200, page2];
+      },
+    });
+    const { SourceDetail } = await import('./components/source-detail');
+    renderWithQuery(asRole('agent', <SourceDetail workspaceId={WS} botId={BOT} sourceId="s1" />));
+
+    expect(await screen.findByText('Doc page 1')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: strings.knowledge.loadMore }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Doc page 1')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: strings.knowledge.retry }));
+    expect(await screen.findByText('Doc page 2')).toBeInTheDocument();
+    expect(screen.getByText('Doc page 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: strings.knowledge.retry })).toBeNull();
+  });
+
+  it('does not append results from a previous source or workspace when props change', async () => {
+    const baseDoc = DETAIL.documents[0] ?? {
+      id: 'd1',
+      url: null,
+      title: 'Refund policy',
+      status: 'active' as const,
+      warnings: [],
+      chunkCount: 2,
+      lastSyncedAt: '2026-01-02T00:00:00.000Z',
+      lastCheckedAt: null,
+      unreachableSince: null,
+    };
+    const s1Page1: SourceDetailDto = {
+      ...DETAIL,
+      id: 's1',
+      title: 'Source One',
+      documents: [{ ...baseDoc, id: 'd1', title: 'Source One Doc' }],
+      nextCursor: 'cursor-s1',
+    };
+    const s2Page1: SourceDetailDto = {
+      ...DETAIL,
+      id: 's2',
+      title: 'Source Two',
+      documents: [{ ...baseDoc, id: 'd2', title: 'Source Two Doc' }],
+      nextCursor: null,
+    };
+    mockApi({
+      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/sources/s1`]: [200, s1Page1],
+      [`GET /api/v1/workspaces/${WS}/bots/${BOT}/sources/s2`]: [200, s2Page1],
+    });
+    const { SourceDetail } = await import('./components/source-detail');
+    const { rerender, queryClient } = renderWithQuery(
+      asRole('agent', <SourceDetail workspaceId={WS} botId={BOT} sourceId="s1" />),
+    );
+
+    expect(await screen.findByText('Source One Doc')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: strings.knowledge.loadMore })).toBeInTheDocument();
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        {asRole('agent', <SourceDetail workspaceId={WS} botId={BOT} sourceId="s2" />)}
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Source Two Doc')).toBeInTheDocument();
+    expect(screen.queryByText('Source One Doc')).toBeNull();
+    expect(screen.queryByRole('button', { name: strings.knowledge.loadMore })).toBeNull();
+  });
+});
+
+describe('freshness report', () => {
+  const botsPath = `GET /api/v1/workspaces/${WS}/bots`;
+  const freshnessPath = `GET /api/v1/workspaces/${WS}/knowledge/freshness`;
+  const BOT_UUID_1 = '11111111-1111-4111-8111-111111111111';
+  const BOT_UUID_2 = '22222222-2222-4222-8222-222222222222';
+  const SOURCE_UUID = '33333333-3333-4333-8333-333333333333';
+
+  const makeBot = (id: string, name: string): BotDto => ({
+    id,
+    name,
+    publicKey: `pk_test_${id.slice(0, 4)}`,
+    allowedOrigins: [],
+    allowAttachments: false,
+    chatCredentialId: 'c1',
+    chatModel: 'mock-chat',
+    fallbackChatCredentialId: null,
+    fallbackChatModel: null,
+    embeddingCredentialId: 'c2',
+    embeddingModel: 'mock-embed',
+    embeddingDim: 384,
+    pendingEmbeddingModel: null,
+    lastError: null,
+    activePromptVersionId: 'v1',
+    evalGate: null,
+    retrievalThreshold: 0.35,
+    retrievalMode: 'vector',
+    rerankingEnabled: false,
+    queryRewritingEnabled: false,
+    answerVerificationEnabled: false,
+    piiRedactionCategories: [],
+    noAnswerBehavior: 'offer_handoff',
+    handoffEnabled: true,
+    csatEnabled: true,
+    automaticHandoffSummaries: false,
+    suggestedRepliesEnabled: false,
+    agentAssistEnabled: false,
+    temperature: 0.2,
+    maxOutputTokens: 600,
+    monthlySpendCapUsd: null,
+    requireChallenge: false,
+    allowedLinkDomains: [],
+    handoffPhrases: null,
+    fallbackMessage: 'No answer.',
+    handoffMessage: 'We will reply.',
+    appearance: {
+      displayName: name,
+      themeColor: '#2563eb',
+      position: 'right',
+      welcomeMessage: 'Hi',
+      avatarUrl: null,
+      privacyUrl: null,
+    },
+    widgetInteractions: { cards: [], quickReplies: [], form: null },
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  });
+
+  const makeItem = (
+    id: string,
+    title: string,
+    botId = BOT_UUID_1,
+    status: FreshnessItemDto['status'] = 'active',
+  ): FreshnessItemDto => ({
+    documentId: id,
+    sourceId: SOURCE_UUID,
+    botId,
+    title,
+    url: `https://docs.test/${id}`,
+    status,
+    lastCheckedAt: '2026-01-02T00:00:00.000Z',
+    lastChangedAt: null,
+    unreachableSince: null,
+  });
+
+  it('reports combined age and bot filter values to the parent', async () => {
+    const onChange = vi.fn();
+    mockApi({
+      [botsPath]: [200, [makeBot(BOT_UUID_1, 'Support Bot'), makeBot(BOT_UUID_2, 'Sales Bot')]],
+      [freshnessPath]: [200, { data: [], nextCursor: null }],
+    });
+
+    const { rerender, queryClient } = renderWithQuery(
+      <FreshnessReport
+        workspaceId={WS}
+        filters={{ days: 90, status: 'all' }}
+        onChange={onChange}
+      />,
+    );
+
+    const daysSelect = await screen.findByRole('combobox', {
+      name: strings.knowledge.freshness.days,
+    });
+
+    expect(screen.getByText(strings.knowledge.freshness.empty)).toBeInTheDocument();
+    expect(screen.queryByRole('list')).toBeNull();
+
+    await userEvent.selectOptions(daysSelect, '30');
+    expect(onChange).toHaveBeenLastCalledWith({ days: 30, status: 'all' });
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <FreshnessReport
+          workspaceId={WS}
+          filters={{ days: 30, status: 'all' }}
+          onChange={onChange}
+        />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: strings.knowledge.freshness.bot }),
+      BOT_UUID_2,
+    );
+    expect(onChange).toHaveBeenLastCalledWith({ days: 30, status: 'all', botId: BOT_UUID_2 });
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <FreshnessReport
+          workspaceId={WS}
+          filters={{ days: 30, status: 'all', botId: BOT_UUID_2 }}
+          onChange={onChange}
+        />
+      </QueryClientProvider>,
+    );
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', { name: strings.knowledge.freshness.bot }),
+      '',
+    );
+    expect(onChange).toHaveBeenLastCalledWith({ days: 30, status: 'all' });
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <FreshnessReport
+          workspaceId={WS}
+          filters={{ days: 30, status: 'all' }}
+          onChange={onChange}
+        />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: strings.knowledge.freshness.status }),
+      'removed',
+    );
+    expect(onChange).toHaveBeenLastCalledWith({ days: 30, status: 'removed' });
+  });
+
+  it('shows a filter-specific empty message when a status has no matches', async () => {
+    mockApi({
+      [botsPath]: [200, [makeBot(BOT_UUID_1, 'Support Bot')]],
+      [freshnessPath]: [200, { data: [], nextCursor: null }],
+    });
+
+    renderWithQuery(
+      <FreshnessReport
+        workspaceId={WS}
+        filters={{ days: 90, status: 'removed' }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText(strings.knowledge.freshness.noMatches)).toBeInTheDocument();
+    expect(screen.queryByText(strings.knowledge.freshness.empty)).not.toBeInTheDocument();
+  });
+
+  it('paginates with cursor, disables button while fetching, and hides it at end of list', async () => {
+    const doc1 = makeItem('44444444-4444-4444-8444-444444444441', 'Stale doc one');
+    const doc2 = makeItem('44444444-4444-4444-8444-444444444442', 'Stale doc two');
+    const requestedUrls: string[] = [];
+    let resolveSecondPage: ((response: Response) => void) | undefined;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        requestedUrls.push(url);
+        if (url.endsWith(`/bots`)) {
+          return Promise.resolve(
+            new Response(JSON.stringify([makeBot(BOT_UUID_1, 'Support Bot')]), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (url.includes('cursor=next-cursor-1')) {
+          return new Promise<Response>((resolve) => {
+            resolveSecondPage = resolve;
+          });
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: [doc1], nextCursor: 'next-cursor-1' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }),
+    );
+
+    renderWithQuery(
+      <FreshnessReport workspaceId={WS} filters={{ days: 90, status: 'all' }} onChange={vi.fn()} />,
+    );
+
+    expect(await screen.findByText('Stale doc one')).toBeInTheDocument();
+    expect(screen.queryByText(strings.knowledge.freshness.empty)).toBeNull();
+
+    const loadMore = screen.getByRole('button', { name: strings.knowledge.freshness.loadMore });
+    await userEvent.click(loadMore);
+
+    await waitFor(() => {
+      const loadingBtn = screen.getByRole('button', {
+        name: strings.knowledge.freshness.loadingMore,
+      });
+      expect(loadingBtn).toBeDisabled();
+    });
+
+    resolveSecondPage?.(
+      new Response(JSON.stringify({ data: [doc2], nextCursor: null }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    expect(await screen.findByText('Stale doc two')).toBeInTheDocument();
+    expect(screen.getByText('Stale doc one')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: strings.knowledge.freshness.loadMore })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: strings.knowledge.freshness.loadingMore }),
+    ).toBeNull();
+    expect(requestedUrls.filter((u) => u.includes('/knowledge/freshness'))).toEqual([
+      `/api/v1/workspaces/${WS}/knowledge/freshness?days=90&status=all`,
+      `/api/v1/workspaces/${WS}/knowledge/freshness?days=90&status=all&cursor=next-cursor-1`,
+    ]);
+  });
+
+  it('starts a fresh first page when status changes after loading another page', async () => {
+    const firstPageItem = makeItem(
+      '44444444-4444-4444-8444-444444444451',
+      'All status page one',
+      BOT_UUID_1,
+      'unreachable',
+    );
+    const secondPageItem = makeItem(
+      '44444444-4444-4444-8444-444444444452',
+      'All status page two',
+      BOT_UUID_1,
+      'removed',
+    );
+    const staleItem = makeItem(
+      '44444444-4444-4444-8444-444444444453',
+      'Stale filter result',
+      BOT_UUID_1,
+      'active',
+    );
+    const requestedUrls: string[] = [];
+    let currentFilters: FreshnessQuery = { days: 90, status: 'all' };
+    const onChange = vi.fn((filters: FreshnessQuery) => {
+      currentFilters = filters;
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        requestedUrls.push(url);
+        if (url.endsWith(`/bots`)) {
+          return Promise.resolve(
+            new Response(JSON.stringify([makeBot(BOT_UUID_1, 'Support Bot')]), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+
+        const requestUrl = new URL(url, 'http://localhost');
+        const status = requestUrl.searchParams.get('status');
+        if (status === 'stale') {
+          return Promise.resolve(
+            new Response(JSON.stringify({ data: [staleItem], nextCursor: null }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        if (requestUrl.searchParams.has('cursor')) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ data: [secondPageItem], nextCursor: null }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            }),
+          );
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ data: [firstPageItem], nextCursor: 'all-page-two' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }),
+    );
+
+    const { rerender, queryClient } = renderWithQuery(
+      <FreshnessReport workspaceId={WS} filters={currentFilters} onChange={onChange} />,
+    );
+
+    expect(await screen.findByText('All status page one')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: strings.knowledge.freshness.loadMore }),
+    );
+    expect(await screen.findByText('All status page two')).toBeInTheDocument();
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: strings.knowledge.freshness.status }),
+      'stale',
+    );
+    expect(onChange).toHaveBeenLastCalledWith({ days: 90, status: 'stale' });
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <FreshnessReport workspaceId={WS} filters={currentFilters} onChange={onChange} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Stale filter result')).toBeInTheDocument();
+    expect(screen.queryByText('All status page one')).not.toBeInTheDocument();
+    expect(screen.queryByText('All status page two')).not.toBeInTheDocument();
+    expect(requestedUrls.filter((url) => url.includes('/knowledge/freshness'))).toEqual([
+      `/api/v1/workspaces/${WS}/knowledge/freshness?days=90&status=all`,
+      `/api/v1/workspaces/${WS}/knowledge/freshness?days=90&status=all&cursor=all-page-two`,
+      `/api/v1/workspaces/${WS}/knowledge/freshness?days=90&status=stale`,
+    ]);
+  });
+});
+
+describe('freshness report retry', () => {
+  const FRESHNESS_ITEM = {
+    documentId: '11111111-1111-4111-8111-111111111111',
+    sourceId: '22222222-2222-4222-8222-222222222222',
+    botId: '33333333-3333-4333-8333-333333333333',
+    title: 'Refund policy',
+    url: null,
+    status: 'active',
+    lastCheckedAt: '2026-01-02T00:00:00.000Z',
+    lastChangedAt: '2026-01-03T00:00:00.000Z',
+    unreachableSince: null,
+  };
+
+  it('keeps retry available after repeated failures and recovers', async () => {
+    let attempts = 0;
+    const calls = mockApi({
+      [`GET /api/v1/workspaces/${WS}/bots`]: [200, []],
+      [`GET /api/v1/workspaces/${WS}/knowledge/freshness`]: () => {
+        attempts += 1;
+        if (attempts < 3) return [503, apiError('freshness_failed')];
+        return [200, { data: [FRESHNESS_ITEM], nextCursor: null }];
+      },
+    });
+    renderWithQuery(
+      <FreshnessReport
+        workspaceId={WS}
+        filters={{ days: 30, status: 'all' }}
+        onChange={() => undefined}
+      />,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(strings.app.genericError);
+    await userEvent.click(screen.getByRole('button', { name: strings.knowledge.freshness.retry }));
+    await waitFor(() => {
+      expect(calls.filter((call) => call.url.includes('freshness'))).toHaveLength(2);
+      expect(screen.getByRole('alert')).toHaveTextContent(strings.app.genericError);
+      expect(screen.getByRole('button', { name: strings.knowledge.freshness.retry })).toBeEnabled();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: strings.knowledge.freshness.retry }));
+
+    expect(await screen.findByText('Refund policy')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.url.includes('freshness'))).toHaveLength(3);
   });
 });

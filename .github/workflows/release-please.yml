@@ -32,5 +32,5 @@ jobs:
           RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
         run: |
           set -euo pipefail
-          gh workflow run release.yml --ref main --field version="$RELEASE_TAG"
-          gh workflow run upgrade-test.yml --ref main
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main --field version="$RELEASE_TAG"
+          gh workflow run upgrade-test.yml --repo "$GITHUB_REPOSITORY" --ref main

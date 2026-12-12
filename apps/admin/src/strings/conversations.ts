@@ -29,6 +29,10 @@ export const conversations = {
   priority: 'Priority',
   tag: 'Tag',
   tagPlaceholder: 'e.g. billing',
+  hasAttachments: 'Attachments',
+  allAttachmentStates: 'All conversations',
+  withAttachments: 'With attachments',
+  withoutAttachments: 'Without attachments',
   allPriorities: 'All priorities',
   priorities: { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' },
   contactContext: 'Customer context',
@@ -111,6 +115,10 @@ export const conversations = {
     insertSavedReply: 'Insert reply',
     replaceDraft: 'Replace your current unsent draft with this saved reply?',
     send: 'Send reply',
+    replyLength: (count: number, limit: number) =>
+      `${count.toLocaleString('en-US')} / ${limit.toLocaleString('en-US')} characters`,
+    replyTooLong: (count: number, limit: number) =>
+      `Reply is too long (${count.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} characters). Shorten it before sending.`,
     suggestReply: 'Generate suggestion',
     suggesting: 'Generating…',
     suggestionRunning: 'A reply suggestion is already being generated. Try again shortly.',

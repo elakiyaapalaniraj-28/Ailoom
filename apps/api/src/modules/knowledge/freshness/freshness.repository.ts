@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { type DataSource } from 'typeorm';
+
+import type { FreshnessStatusFilter } from '@app/shared';
 
 import type { WorkspaceId } from '../../../db/ids';
 
@@ -36,11 +38,12 @@ export class FreshnessRepository {
     });
   }
 
-  /** Cursor page of stale or unreachable documents for one workspace. */
+  /** Cursor page of one workspace's freshness report, filtered before pagination. */
   async listStaleDocuments(input: {
     workspaceId: WorkspaceId;
     botId?: string;
     days: number;
+    status: FreshnessStatusFilter;
     cursor?: string;
     limit: number;
   }): Promise<{
@@ -77,10 +80,23 @@ export class FreshnessRepository {
          LEFT JOIN document_versions v ON v.workspace_id = d.workspace_id AND v.id = d.current_version_id
         WHERE d.workspace_id = $1 AND ($2::uuid IS NULL OR d.bot_id = $2)
           AND ($3::uuid IS NULL OR d.id < $3)
-          AND (d.status = 'unreachable' OR
-               COALESCE(d.last_checked_at, v.created_at) < now() - ($4 * interval '1 day'))
-        ORDER BY d.id DESC LIMIT $5`,
-      [input.workspaceId, input.botId ?? null, input.cursor ?? null, input.days, input.limit + 1],
+          AND CASE $5::text
+                WHEN 'all' THEN d.status = 'unreachable' OR
+                  COALESCE(d.last_checked_at, v.created_at) < now() - ($4 * interval '1 day')
+                WHEN 'stale' THEN d.status = 'active' AND
+                  COALESCE(d.last_checked_at, v.created_at) < now() - ($4 * interval '1 day')
+                WHEN 'unreachable' THEN d.status = 'unreachable'
+                WHEN 'removed' THEN d.status = 'removed'
+              END
+        ORDER BY d.id DESC LIMIT $6`,
+      [
+        input.workspaceId,
+        input.botId ?? null,
+        input.cursor ?? null,
+        input.days,
+        input.status,
+        input.limit + 1,
+      ],
     );
     return {
       data: rows.slice(0, input.limit).map((row) => ({

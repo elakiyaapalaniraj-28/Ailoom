@@ -15,6 +15,7 @@ export function WelcomeInteractions({
   const [values, setValues] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorKind, setFormErrorKind] = useState<'fields' | 'length' | null>(null);
   const [invalidFieldIds, setInvalidFieldIds] = useState<Set<string>>(() => new Set());
   const form = interactions.form;
 
@@ -23,8 +24,10 @@ export function WelcomeInteractions({
     if (form === null) return;
     const formElement = event.currentTarget as HTMLFormElement;
     const invalidControls = [
-      ...formElement.querySelectorAll<HTMLInputElement | HTMLSelectElement>(':invalid'),
-    ];
+      ...formElement.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        '[data-interaction-field]',
+      ),
+    ].filter((control) => !control.checkValidity());
     if (invalidControls.length > 0) {
       const invalidIds = new Set<string>();
       for (const control of invalidControls) {
@@ -33,17 +36,20 @@ export function WelcomeInteractions({
       }
       setInvalidFieldIds(invalidIds);
       setFormError('Please complete each required field with a valid answer.');
+      setFormErrorKind('fields');
       invalidControls[0]?.focus();
       return;
     }
     setInvalidFieldIds(new Set());
     setFormError(null);
+    setFormErrorKind(null);
     const answer = form.fields
       .map((field) => `${field.label}: ${(values[field.id] ?? '').trim()}`)
       .join('\n');
     const content = `${form.title}\n${answer}`.trim();
     if (content.length > WIDGET_MESSAGE_MAX_LENGTH) {
       setFormError('Please shorten your answers before sending.');
+      setFormErrorKind('length');
       return;
     }
     setSubmitted(true);
@@ -241,11 +247,28 @@ export function WelcomeInteractions({
     fieldId: string,
     control: HTMLInputElement | HTMLSelectElement,
   ): void {
-    if (!invalidFieldIds.has(fieldId)) return;
+    if (formErrorKind === 'length' && form !== null) {
+      const answer = form.fields
+        .map(
+          (field) =>
+            `${field.label}: ${(field.id === fieldId ? control.value : (values[field.id] ?? '')).trim()}`,
+        )
+        .join('\n');
+      const content = `${form.title}\n${answer}`.trim();
+      if (content.length <= WIDGET_MESSAGE_MAX_LENGTH) {
+        setFormError(null);
+        setFormErrorKind(null);
+      }
+      return;
+    }
+    if (formErrorKind !== 'fields' || !invalidFieldIds.has(fieldId)) return;
     const next = new Set(invalidFieldIds);
     if (control.checkValidity()) next.delete(fieldId);
     else next.add(fieldId);
     setInvalidFieldIds(next);
-    if (next.size === 0) setFormError(null);
+    if (next.size === 0) {
+      setFormError(null);
+      setFormErrorKind(null);
+    }
   }
 }

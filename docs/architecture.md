@@ -4,7 +4,7 @@
 >
 > Status: Historical implementation baseline. It documents the original Phase 0 and Phase 1 architecture and build plan; later feature notes and phase references are not a current roadmap. For current behavior and configuration, use the [product documentation](https://li4nee.github.io/Ailoom/), especially [architecture](https://li4nee.github.io/Ailoom/architecture/), [customer uploads](https://li4nee.github.io/Ailoom/customer-uploads/), [controlled actions](https://li4nee.github.io/Ailoom/controlled-actions/), [private egress](https://li4nee.github.io/Ailoom/private-egress/), and [enterprise authentication](https://li4nee.github.io/Ailoom/enterprise-auth/).
 >
-> Current maintainer references: [v0.2.0 product and architecture overview](project-overview-v0.2.0.md), [roadmap and open work](roadmap-v0.2.0.md), and [accepted ADR index](adr/README.md).
+> Current maintainer references: [v0.2.0 product and architecture overview](project-overview-v0.2.0.md), [roadmap and open work](roadmap-v0.2.0.md), and [ADR index](adr/README.md). The proposed inbound-channel contract and email recommendation are in [ADR-016](adr/016-inbound-channel-adapter.md); the proposal does not add a production channel.
 
 ---
 

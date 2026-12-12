@@ -84,9 +84,31 @@ See [LICENSING.md](LICENSING.md) for why the licenses differ. MIT packages must 
 | `pnpm --filter @app/widget test <path>`       | widget unit tests                                    |
 | `pnpm --filter @app/eslint-config test`       | custom lint rule tests                               |
 | `pnpm e2e`                                    | Playwright against the production-like compose stack |
+| `pnpm --filter @app/e2e test:stack`           | E2E port and project settings (no Docker)            |
 | `pnpm lint` · `pnpm typecheck` · `pnpm build` | whole repository via Turborepo                       |
 
 Integration tests use a real Postgres through Testcontainers, so Docker must be running. Tests never touch the real network.
+
+### Browser E2E ports
+
+`pnpm e2e` starts its own Compose project and publishes four ports on your machine. If one of them is taken, or you want a second run beside the first, override them with environment variables. Give each run its own project name and its own ports, otherwise the second run's setup removes the first run's containers.
+
+| Variable                  | Default                  | What it sets                                  |
+| ------------------------- | ------------------------ | --------------------------------------------- |
+| `AILOOM_E2E_PROJECT`      | `ailoom-e2e`             | Compose project name used by setup, teardown  |
+| `AILOOM_E2E_BASE_URL`     | `http://localhost:18082` | Application URL; its port is the HTTP port    |
+| `AILOOM_E2E_HTTPS_PORT`   | `18445`                  | HTTPS port                                    |
+| `AILOOM_E2E_HOST_PORT`    | `8090`                   | Widget host pages (`http://shop.localhost:…`) |
+| `AILOOM_E2E_MAILPIT_PORT` | `18025`                  | Mailpit API on `127.0.0.1`                    |
+
+```sh
+AILOOM_E2E_PROJECT=ailoom-e2e-second AILOOM_E2E_BASE_URL=http://localhost:28082 \
+  AILOOM_E2E_HTTPS_PORT=28445 AILOOM_E2E_HOST_PORT=28090 AILOOM_E2E_MAILPIT_PORT=28025 pnpm e2e
+```
+
+The widget host pages in `e2e/host-pages` are templates. The E2E setup renders them for each run into `e2e/.host-pages/<project>/` (ignored by git), so the pages load `widget.js` from `AILOOM_E2E_BASE_URL` and the strict-CSP page allows exactly that origin.
+
+A port out of range, an invalid project name, or two variables naming the same port stop the run before any container starts. With `E2E_REUSE_STACK=1`, use the same values the running stack was started with.
 
 ## Common changes
 

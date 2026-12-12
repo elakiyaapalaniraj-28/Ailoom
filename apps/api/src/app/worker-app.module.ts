@@ -15,6 +15,7 @@ import { SessionsRepository } from '../modules/auth/sessions.repository';
 import { BotsModule } from '../modules/bots';
 import { ConversationsModule } from '../modules/conversations';
 import { ConversationRetentionProcessor } from '../modules/conversations/conversation-retention.processor';
+import { CustomerUploadRetentionProcessor } from '../modules/conversations/customer-upload-retention.processor';
 import { CredentialsModule, CredentialsService } from '../modules/credentials';
 import { CredentialsReencryptModule } from '../modules/credentials/reencrypt.module';
 import { EmailModule, type Mailer } from '../modules/email';
@@ -115,6 +116,7 @@ export class WorkerAppModule {
         ToolsRepository,
         SessionRetentionProcessor,
         ConversationRetentionProcessor,
+        CustomerUploadRetentionProcessor,
         TraceRetentionProcessor,
       ],
     };

@@ -7,16 +7,16 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 
-import { Clock } from '../../common/clock';
+import { type Clock } from '../../common/clock';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
-import { JobsService } from '../../jobs';
+import { type JobsService } from '../../jobs';
 import { type JobDef } from '../../jobs/define-job';
 import { SESSION_RETENTION_JOB } from '../auth';
-import { CONVERSATION_RETENTION_JOB } from '../conversations';
+import { CONVERSATION_RETENTION_JOB, CUSTOMER_UPLOAD_RETENTION_JOB } from '../conversations';
 import { NOTIFICATION_RETENTION_JOB } from '../notifications';
 import { TRACE_RETENTION_JOB } from '../traces';
 
-/** Retention runs daily at 03:00 UTC; the three queues are staggered by a few seconds. */
+/** Retention runs daily at 03:00 UTC; the cleanup queues are staggered by a few seconds. */
 const RETENTION_HOUR_UTC = 3;
 const STAGGER_SECONDS = 5;
 
@@ -72,6 +72,7 @@ export class RetentionService implements OnApplicationBootstrap, OnApplicationSh
     await this.enqueueIfDue(CONVERSATION_RETENTION_JOB, conversationsDays, STAGGER_SECONDS);
     await this.enqueueIfDue(TRACE_RETENTION_JOB, tracesDays, STAGGER_SECONDS * 2);
     await this.jobs.enqueue(NOTIFICATION_RETENTION_JOB, {}, { startAfter: STAGGER_SECONDS * 3 });
+    await this.jobs.enqueue(CUSTOMER_UPLOAD_RETENTION_JOB, {}, { startAfter: STAGGER_SECONDS * 4 });
   }
 
   private async enqueueIfDue<P extends { olderThanDays: number }>(

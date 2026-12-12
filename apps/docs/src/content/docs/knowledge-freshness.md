@@ -11,10 +11,14 @@ URL and sitemap sources can be scheduled to recrawl every day, 7 days, or 30 day
 is off. A worker checks for due sources every 15 minutes and starts at most 25 sources per run;
 the normal crawl limits still apply. Change the interval in the source details page.
 
-The Freshness report lists documents that have not been checked in the selected number of days
-(90 by default, from 7 to 365), plus every unreachable document. It can be filtered to one bot.
-“Last checked” is the most recent successful or failed fetch. “Last changed” is the timestamp of
-the current indexed version.
+The Freshness report can be filtered by bot, document status, and age. **All statuses** preserves
+the existing report: it lists documents whose last check (or current-version date when never
+checked) is older than the selected number of days (90 by default, from 7 to 365), plus every
+unreachable document. **Stale** shows only active documents beyond that age; **Unreachable** shows
+every unreachable document; and **Removed** shows every page removed from its sitemap regardless
+of age. These status groups stay separate so an old removed page is not labeled stale in a filtered
+view. “Last checked” is the most recent successful or failed fetch. “Last changed” is the timestamp
+of the current indexed version.
 
 An **Unreachable** page returned HTTP 404 or 410, or could not be reached because of a DNS or
 connection failure. Its last indexed version remains searchable during the outage. A successful

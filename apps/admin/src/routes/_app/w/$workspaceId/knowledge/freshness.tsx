@@ -4,11 +4,13 @@ import { z } from 'zod';
 
 import { FreshnessReport } from '@/features/knowledge/components/freshness-report';
 import { strings } from '@/strings';
+import { FRESHNESS_FILTER_STATUSES } from '@app/shared';
 
 export const Route = createFileRoute('/_app/w/$workspaceId/knowledge/freshness')({
   validateSearch: z.object({
     days: z.coerce.number().int().min(7).max(365).catch(90),
     botId: z.string().optional(),
+    status: z.enum(FRESHNESS_FILTER_STATUSES).catch('all'),
   }),
   component: function KnowledgeFreshnessPage() {
     const { workspaceId } = Route.useParams();
@@ -31,12 +33,14 @@ export const Route = createFileRoute('/_app/w/$workspaceId/knowledge/freshness')
           workspaceId={workspaceId}
           filters={{
             days: search.days,
+            status: search.status,
             ...(search.botId === undefined ? {} : { botId: search.botId }),
           }}
           onChange={(filters) =>
             void navigate({
               search: {
                 days: filters.days,
+                status: filters.status,
                 ...(filters.botId === undefined ? {} : { botId: filters.botId }),
               },
             })

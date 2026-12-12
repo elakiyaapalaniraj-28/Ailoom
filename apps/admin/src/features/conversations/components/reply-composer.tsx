@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useSavedReplies } from '@/features/saved-replies/api';
 import { errorMessage } from '@/lib/error-message';
 import { strings } from '@/strings';
+import { AGENT_MESSAGE_MAX_LENGTH, agentMessageRequestSchema } from '@app/shared';
 import type { ConversationStatus } from '@app/shared';
 import type { SuggestedReplyArtifact } from '@app/shared';
 
@@ -35,6 +36,19 @@ export function ReplyComposer({
   existingSuggestion: SuggestedReplyArtifact | null;
 }) {
   const [content, setContent] = useState('');
+  const trimmedLength = content.trim().length;
+  const tooLong = trimmedLength > AGENT_MESSAGE_MAX_LENGTH;
+  const replyLengthText = strings.conversations.detail.replyLength(
+    trimmedLength,
+    AGENT_MESSAGE_MAX_LENGTH,
+  );
+  let tooLongMessage: string | null = null;
+  if (tooLong) {
+    tooLongMessage = strings.conversations.detail.replyTooLong(
+      trimmedLength,
+      AGENT_MESSAGE_MAX_LENGTH,
+    );
+  }
   const send = useSendAgentMessage(workspaceId, conversationId);
   const typing = useSetAgentTyping(workspaceId, conversationId);
   const upload = useUploadAgentFile(workspaceId, conversationId);
@@ -88,10 +102,11 @@ export function ReplyComposer({
   );
 
   const submit = (): void => {
-    const body = content.trim();
-    if (body === '' || send.isPending) return;
+    if (send.isPending) return;
+    const result = agentMessageRequestSchema.safeParse({ content });
+    if (!result.success) return;
     stopTyping();
-    send.mutate(body, {
+    send.mutate(result.data.content, {
       onSuccess: () => {
         setContent('');
         input.current?.focus();
@@ -137,6 +152,7 @@ export function ReplyComposer({
           }
         }}
       />
+      <p className="text-xs text-muted-foreground">{replyLengthText}</p>
       <div className="composer-toolbar flex flex-wrap items-center gap-2">
         <label className="text-sm">
           Attach file
@@ -203,10 +219,11 @@ export function ReplyComposer({
         >
           {strings.conversations.detail.insertSavedReply}
         </Button>
-        <Button type="submit" disabled={send.isPending || content.trim() === ''}>
+        <Button type="submit" disabled={send.isPending || trimmedLength === 0 || tooLong}>
           {strings.conversations.detail.send}
         </Button>
         <FormAlert message={errorMessage(send.error)} />
+        <FormAlert message={tooLongMessage} />
       </div>
       {suggestion.error ? <FormAlert message={errorMessage(suggestion.error)} /> : null}
       {suggested?.state === 'running' ? (

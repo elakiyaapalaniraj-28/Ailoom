@@ -111,7 +111,12 @@ describe('Inbox', () => {
     renderWithQuery(
       <Inbox
         workspaceId={WS}
-        filters={{ status: 'needs_human', assignedTo: 'me', q: 'refund' }}
+        filters={{
+          status: 'needs_human',
+          assignedTo: 'me',
+          q: 'refund',
+          hasAttachments: 'true',
+        }}
         onFiltersChange={() => undefined}
       />,
     );
@@ -120,6 +125,7 @@ describe('Inbox', () => {
     expect(calls[0]?.url).toContain('status=needs_human');
     expect(calls[0]?.url).toContain('assignedTo=me');
     expect(calls[0]?.url).toContain('q=refund');
+    expect(calls[0]?.url).toContain('hasAttachments=true');
   });
 
   it('exports all matching rows while ignoring the inbox cursor and page size', async () => {
@@ -127,7 +133,13 @@ describe('Inbox', () => {
     renderWithQuery(
       <Inbox
         workspaceId={WS}
-        filters={{ status: 'needs_human', tag: 'billing', cursor: 'page-2', limit: 25 }}
+        filters={{
+          status: 'needs_human',
+          tag: 'billing',
+          hasAttachments: 'false',
+          cursor: 'page-2',
+          limit: 25,
+        }}
         onFiltersChange={() => undefined}
       />,
     );
@@ -137,6 +149,7 @@ describe('Inbox', () => {
     expect(url.pathname).toBe(`/api/v1/workspaces/${WS}/conversations/export`);
     expect(url.searchParams.get('status')).toBe('needs_human');
     expect(url.searchParams.get('tag')).toBe('billing');
+    expect(url.searchParams.get('hasAttachments')).toBe('false');
     expect(url.searchParams.has('cursor')).toBe(false);
     expect(url.searchParams.has('limit')).toBe(false);
   });
@@ -272,5 +285,29 @@ describe('InboxFilters', () => {
     await userEvent.clear(screen.getByLabelText(strings.conversations.tag));
     await userEvent.type(screen.getByLabelText(strings.conversations.tag), 'support');
     expect(onChange).toHaveBeenLastCalledWith({ tag: 'support' });
+  });
+
+  it('offers with and without attachment filters and clears pagination', async () => {
+    const onChange = vi.fn<(next: InboxFilters) => void>();
+    function ControlledFilter() {
+      const [filters, setFilters] = useState<InboxFilters>({ cursor: 'abc' });
+      return (
+        <FiltersForm
+          workspaceId={WS}
+          filters={filters}
+          onChange={(next) => {
+            onChange(next);
+            setFilters(next);
+          }}
+        />
+      );
+    }
+    renderWithQuery(<ControlledFilter />);
+    const filter = screen.getByLabelText(strings.conversations.hasAttachments);
+
+    await userEvent.selectOptions(filter, 'true');
+    expect(onChange).toHaveBeenLastCalledWith({ hasAttachments: 'true' });
+    await userEvent.selectOptions(filter, 'false');
+    expect(onChange).toHaveBeenLastCalledWith({ hasAttachments: 'false' });
   });
 });

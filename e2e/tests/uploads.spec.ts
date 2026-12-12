@@ -2,10 +2,10 @@
 import { type APIRequestContext, type APIResponse, type Page, request } from '@playwright/test';
 
 import { applyApiSession, expect, test } from '../fixtures';
-import { BASE_URL, WIDGET_PLATFORM_MODE } from '../stack';
+import { BASE_URL, HOST_URL } from '../stack';
 
 const API = '/api/v1';
-const HOST = 'http://shop.localhost:8090';
+const HOST = HOST_URL;
 interface Created {
   id: string;
   publicKey?: string;
@@ -67,9 +67,7 @@ test('admins enable compatible visitor uploads and both sides can exchange scann
   await admin.getByRole('button', { name: 'Save changes' }).click();
   await expect(admin.getByText('Saved.', { exact: true })).toBeVisible();
 
-  await page.goto(
-    `${HOST}/hostile.html?key=${encodeURIComponent(bot.publicKey)}&platform=${WIDGET_PLATFORM_MODE}`,
-  );
+  await page.goto(`${HOST}/hostile.html?key=${encodeURIComponent(bot.publicKey)}`);
   await page.getByRole('button', { name: 'Open chat' }).click();
   await expect(page.getByRole('dialog', { name: 'Support' })).toBeVisible();
   const visitorUpload = page.getByLabel('Attach a file');

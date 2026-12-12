@@ -12,5 +12,9 @@ export const savedReplies = {
   archive: 'Archive',
   archived: 'Archived',
   showArchived: 'Show archived replies',
+  search: 'Search saved replies',
+  noSearchResults: 'No saved replies match your search.',
+  clearSearch: 'Clear search',
+  searchReorderHint: 'Clear search to reorder saved replies.',
   moveUp: 'Move up',
 } as const;

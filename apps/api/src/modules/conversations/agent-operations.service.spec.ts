@@ -80,4 +80,22 @@ describe('AgentOperationsService.handoffAvailability', () => {
       expectedFirstResponseAt: null,
     });
   });
+
+  it('uses date exceptions for handoff availability and the expected response time', async () => {
+    const policy = structuredClone(DEFAULT_AGENT_OPERATIONS_POLICY);
+    policy.sla.businessHours.tuesday = [{ start: '09:00', end: '17:00' }];
+    policy.sla.businessHours.wednesday = [{ start: '09:00', end: '17:00' }];
+    policy.sla.dateOverrides = [{ date: '2026-12-22', intervals: [] }];
+    policy.sla.targets.normal.firstResponseMinutes = 30;
+    const now = new Date('2026-12-22T10:00:00.000Z');
+    const service = makeService(policy, [{ state: 'online' } as AgentPresence], now);
+
+    await expect(service.handoffAvailability(WORKSPACE_ID, 'normal')).resolves.toEqual({
+      available: false,
+      outsideBusinessHours: true,
+      nextOpenAt: new Date('2026-12-23T09:00:00.000Z'),
+      expectedFirstResponseAt: new Date('2026-12-23T09:30:00.000Z'),
+      timeZone: 'UTC',
+    });
+  });
 });

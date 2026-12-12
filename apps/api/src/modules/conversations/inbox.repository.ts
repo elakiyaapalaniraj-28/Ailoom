@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Injectable } from '@nestjs/common';
-import { DataSource, In, Not } from 'typeorm';
+import { type DataSource, In, Not } from 'typeorm';
 
 import type {
   ConversationCounts,
@@ -166,6 +166,15 @@ export class InboxQuery {
     }
     if (filters.tag !== undefined) {
       query.andWhere('c.tags @> ARRAY[:tag]::text[]', { tag: filters.tag });
+    }
+    if (filters.hasAttachments !== undefined) {
+      const hasAttachments = `EXISTS (
+        SELECT 1
+          FROM customer_uploads cu
+         WHERE cu.workspace_id = c.workspace_id
+           AND cu.conversation_id = c.id
+      )`;
+      query.andWhere(filters.hasAttachments === 'true' ? hasAttachments : `NOT ${hasAttachments}`);
     }
     if (filters.assignedTo !== undefined) {
       if (filters.assignedTo === 'none') {

@@ -495,8 +495,52 @@ describe('BotInstall', () => {
     expect(snippetEl.textContent).not.toContain('data-locale');
 
     await userEvent.click(screen.getByRole('button', { name: strings.bots.copy }));
-    expect(await screen.findByText(strings.bots.copied)).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.bots.copied);
     expect(writeText).toHaveBeenCalledWith(expected);
+  });
+
+  it('explains when clipboard access is unavailable and keeps the snippet visible', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    mockApi(botRoutes());
+    renderWithQuery(asRole(ADMIN, <BotInstall workspaceId={WS} botId={BOT_ID} />));
+
+    await screen.findByLabelText(strings.bots.widgetLocale);
+    const expected = buildEmbedSnippet(window.location.origin, BOT.publicKey);
+    const snippet = screen.getByText(/data-key="pk_live_abc"/);
+
+    await userEvent.click(screen.getByRole('button', { name: strings.bots.copy }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.bots.copyFailed);
+    expect(snippet.textContent).toBe(expected);
+    expect(screen.queryByText(strings.bots.copied)).not.toBeInTheDocument();
+  });
+
+  it('announces a rejected clipboard write and clears the failure after retry', async () => {
+    const writeText = vi
+      .fn<Clipboard['writeText']>()
+      .mockRejectedValueOnce(new Error('permission denied'))
+      .mockResolvedValueOnce(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    mockApi(botRoutes());
+    renderWithQuery(asRole(ADMIN, <BotInstall workspaceId={WS} botId={BOT_ID} />));
+
+    await screen.findByLabelText(strings.bots.widgetLocale);
+    const expected = buildEmbedSnippet(window.location.origin, BOT.publicKey);
+    const snippet = screen.getByText(/data-key="pk_live_abc"/);
+    const copy = screen.getByRole('button', { name: strings.bots.copy });
+
+    await userEvent.click(copy);
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.bots.copyFailed);
+    expect(writeText).toHaveBeenCalledWith(expected);
+    expect(snippet.textContent).toBe(expected);
+
+    await userEvent.click(copy);
+    expect(await screen.findByRole('status')).toHaveTextContent(strings.bots.copied);
+    expect(screen.queryByText(strings.bots.copyFailed)).not.toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledTimes(2);
   });
 
   it('updates both the displayed snippet and copied text when an explicit locale is selected', async () => {

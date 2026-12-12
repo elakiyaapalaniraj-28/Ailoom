@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.1](https://github.com/li4nee/Ailoom/compare/v0.2.0...v0.2.1) (2026-12-11)
+
+### Features
+
+- **bots:** add a small name search to the bot list ([#148](https://github.com/li4nee/Ailoom/issues/148)) ([013ecf5](https://github.com/li4nee/Ailoom/commit/013ecf5dcebc4bed856e5e2c2938d80499b7fab6)), closes [#133](https://github.com/li4nee/Ailoom/issues/133)
+- **bots:** choose a default locale in the widget install screen ([#124](https://github.com/li4nee/Ailoom/issues/124)) ([57f2315](https://github.com/li4nee/Ailoom/commit/57f2315b8ea1bd8cf2e5f22f8fbdeb803d252dca))
+- **knowledge:** filter sources by indexing status ([#153](https://github.com/li4nee/Ailoom/issues/153)) ([2ff31b0](https://github.com/li4nee/Ailoom/commit/2ff31b09e0399e3cd7a996ca379b2414c6096ea1)), closes [#134](https://github.com/li4nee/Ailoom/issues/134)
+- **knowledge:** paginate documents on the source detail page ([#180](https://github.com/li4nee/Ailoom/issues/180)) ([767e306](https://github.com/li4nee/Ailoom/commit/767e306a4614945229f32021ba9b07a74db0a75c)), closes [#167](https://github.com/li4nee/Ailoom/issues/167)
+
+### Bug Fixes
+
+- **account:** handle denied clipboard access for MFA recovery codes ([#147](https://github.com/li4nee/Ailoom/issues/147)) ([fb4c32e](https://github.com/li4nee/Ailoom/commit/fb4c32ebe165d76e19be8927e391bb9ee4429317)), closes [#130](https://github.com/li4nee/Ailoom/issues/130)
+- **audit:** keep loaded entries visible when Load more fails ([#155](https://github.com/li4nee/Ailoom/issues/155)) ([d528979](https://github.com/li4nee/Ailoom/commit/d52897900d3d73fd1394462ed5e5270710db094a))
+- **deps:** patch css-what advisories ([#126](https://github.com/li4nee/Ailoom/issues/126)) ([383367a](https://github.com/li4nee/Ailoom/commit/383367a5921b21dc534495cc7630a2f411609f2a))
+- **inbox:** use the shared confirmation dialog for contact erasure ([#150](https://github.com/li4nee/Ailoom/issues/150)) ([da7432a](https://github.com/li4nee/Ailoom/commit/da7432aa3c37faa66b13caafc551a4b8e8b7a884)), closes [#131](https://github.com/li4nee/Ailoom/issues/131)
+- **inbox:** use the shared dialog when deleting an internal note ([#152](https://github.com/li4nee/Ailoom/issues/152)) ([5d0ffef](https://github.com/li4nee/Ailoom/commit/5d0ffef139fec971eabfb12286eaba7a9df139da)), closes [#132](https://github.com/li4nee/Ailoom/issues/132)
+- **release:** dispatch publish workflows ([#102](https://github.com/li4nee/Ailoom/issues/102)) ([473c224](https://github.com/li4nee/Ailoom/commit/473c224b5077ba5bf74a82ec2c45cc76ace71cfc))
+- **widget:** reset failed locale loads to English and validate message values ([#154](https://github.com/li4nee/Ailoom/issues/154)) ([bf41ebb](https://github.com/li4nee/Ailoom/commit/bf41ebb681ee0ff55ecddc24074c4c952cac1816))
+- **widget:** show the bot initial when its avatar image fails to load ([#146](https://github.com/li4nee/Ailoom/issues/146)) ([3feb3fa](https://github.com/li4nee/Ailoom/commit/3feb3fab020eaa45ee89f9736f00d88be54be44e)), closes [#137](https://github.com/li4nee/Ailoom/issues/137)
+
 ## [0.2.0](https://github.com/li4nee/Ailoom/compare/v0.1.0...v0.2.0) (2026-12-09)
 
 ### Features

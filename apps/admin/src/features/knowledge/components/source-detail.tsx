@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { FormAlert } from '@/components/form-alert';
 import { NativeSelect } from '@/components/native-select';
 import { hasRole, useWorkspaceRole } from '@/components/role-gate';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/lib/error-message';
 import { strings } from '@/strings';
@@ -25,9 +26,15 @@ export function SourceDetail({
   const source = useSource(workspaceId, botId, sourceId);
   const update = useUpdateSource(workspaceId, botId, sourceId);
 
-  if (source.isError) return <FormAlert message={errorMessage(source.error)} />;
-  if (source.data === undefined) return <Skeleton className="h-48 w-full" />;
-  const detail = source.data;
+  const detail = source.data?.pages[0];
+  if (detail === undefined) {
+    return source.isError ? (
+      <FormAlert message={errorMessage(source.error)} />
+    ) : (
+      <Skeleton className="h-48 w-full" />
+    );
+  }
+  const documents = source.data?.pages.flatMap((page) => page.documents) ?? [];
 
   return (
     <div className="space-y-6">
@@ -76,13 +83,13 @@ export function SourceDetail({
 
       <section className="space-y-3">
         <h2 className="font-semibold">{strings.knowledge.documents}</h2>
-        {detail.documents.length === 0 ? (
+        {documents.length === 0 ? (
           <p className="empty-state text-sm text-muted-foreground">
             {strings.knowledge.noDocuments}
           </p>
         ) : (
           <ul className="divide-y rounded-lg border bg-card">
-            {detail.documents.map((document) => (
+            {documents.map((document) => (
               <li
                 key={document.id}
                 className="flex min-w-0 flex-wrap items-center justify-between gap-4 px-5 py-4"
@@ -125,6 +132,27 @@ export function SourceDetail({
             ))}
           </ul>
         )}
+        {source.isFetchNextPageError || source.hasNextPage ? (
+          <div className="space-y-2">
+            {source.isFetchNextPageError ? (
+              <FormAlert message={errorMessage(source.error)} />
+            ) : null}
+            {source.hasNextPage ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={source.isFetchingNextPage}
+                onClick={() => void source.fetchNextPage()}
+              >
+                {source.isFetchingNextPage
+                  ? strings.knowledge.loadingMore
+                  : source.isFetchNextPageError
+                    ? strings.knowledge.retry
+                    : strings.knowledge.loadMore}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </section>
     </div>
   );

@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 import { DOCUMENT_STATUSES } from './enums.js';
 
+export const FRESHNESS_FILTER_STATUSES = ['all', 'stale', 'unreachable', 'removed'] as const;
+
 export const manualDocumentContentSchema = z.object({
   content: z
     .string()
@@ -13,6 +15,7 @@ export const manualDocumentContentSchema = z.object({
 export const freshnessQuerySchema = z.object({
   botId: z.uuid().optional(),
   days: z.coerce.number().int().min(7).max(365).default(90),
+  status: z.enum(FRESHNESS_FILTER_STATUSES).default('all'),
   cursor: z.uuid().optional(),
 });
 
@@ -50,6 +53,7 @@ export const freshnessItemSchema = z.object({
 });
 
 export type FreshnessQuery = z.infer<typeof freshnessQuerySchema>;
+export type FreshnessStatusFilter = (typeof FRESHNESS_FILTER_STATUSES)[number];
 export type DocumentVersionDto = z.infer<typeof documentVersionSchema>;
 export type VersionDiffDto = z.infer<typeof versionDiffSchema>;
 export type FreshnessItemDto = z.infer<typeof freshnessItemSchema>;

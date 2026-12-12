@@ -6,7 +6,8 @@ description: Configure versioned support tasks with deterministic checks and con
 Procedures let a bot complete a configured customer task across multiple widget messages. A
 procedure is a bounded, versioned sequence; the model does not select steps, decide eligibility,
 or invent write arguments. Use [read-only tools](/tool-calling/) for lookups and
-[controlled actions](/controlled-actions/) for writes.
+[controlled actions](/controlled-actions/) for writes. If this is your first procedure, start with
+the [safe first example](#safe-first-example).
 
 ## Before enabling a procedure
 
@@ -53,6 +54,68 @@ Publishing also validates tool/action versions, enabled state, argument bindings
 references, and trigger phrase conflicts. New runs use the published version; existing runs keep
 their pinned version. Restoring an older version creates a new draft. The bot emergency stop pauses
 active runs; a teammate can resume a run after the procedure is enabled again.
+
+## Safe first example
+
+This synthetic procedure collects only a support topic and hands the conversation to a teammate. It
+contains no customer identifier, order data, read tool, or action endpoint. Its simulation runs the
+production state machine with in-memory storage; it does not make a network request or perform a
+write action.
+
+In the bot's **Procedures** tab, choose **New procedure** and replace the editor contents with this
+definition:
+
+```json
+{
+  "name": "product_support_handoff",
+  "description": "Collect a support topic and route the conversation to a teammate. This sample does not look up or change customer data.",
+  "deadlineMinutes": 1440,
+  "triggerPhrases": ["talk to product support"],
+  "variables": [
+    {
+      "name": "topic",
+      "type": "enum",
+      "options": ["billing", "setup", "other"],
+      "sensitive": false
+    }
+  ],
+  "knowledgeSourceIds": [],
+  "steps": [
+    {
+      "type": "collect",
+      "variable": "topic",
+      "prompt": "Which topic best describes your question: billing, setup, or another topic?"
+    },
+    {
+      "type": "handoff",
+      "message": "Thanks. A support teammate will continue with you."
+    }
+  ],
+  "testScenarios": [
+    {
+      "name": "synthetic product support handoff",
+      "identityVerified": false,
+      "turns": [
+        { "role": "visitor", "content": "I want to talk to product support." },
+        { "role": "visitor", "content": "billing" }
+      ],
+      "expected": {
+        "selected": true,
+        "status": "handed_off",
+        "actionIds": [],
+        "finalMessageIncludes": "support teammate"
+      }
+    }
+  ]
+}
+```
+
+Select **Save draft**, then **Run simulations**. The report should show the synthetic case passing
+with status `handed_off` and no action IDs. After reviewing the definition and result, choose
+**Publish draft**. Publishing creates a version but does not activate it: the bot-level procedure
+switch and this procedure's **Enable published procedure** checkbox must both be on before a live
+trigger can start it. Keep those controls off while learning; use a test bot if you want to try the
+handoff in a conversation.
 
 ## Visitor and agent behavior
 

@@ -5,7 +5,10 @@
 #   docker compose -p ailoom-e2e -f deploy/docker-compose.yml -f deploy/docker-compose.e2e.yml \
 #     --env-file .env.e2e up -d --build --wait
 #
-# Mailpit's API is published on 127.0.0.1:18025 so the tests can read the mail.
+# Mailpit's API is published on 127.0.0.1:18025 so the tests can read the mail. The published
+# ports and the project name can be overridden for a second local run; see CONTRIBUTING.md.
+# The host pages are rendered by the E2E setup (`pnpm e2e`); a stack started by hand with the
+# command above serves an empty host directory until that has run once.
 services:
   # Protocol-compatible clean scanner double for browser upload tests. API unit tests cover
   # fail-closed behavior; production deployments must point at their configured ClamAV daemon.
@@ -31,9 +34,10 @@ services:
   host:
     image: nginx:alpine
     ports:
-      - '8090:80'
+      - '${AILOOM_E2E_HOST_PORT:-8090}:80'
     volumes:
-      - ../e2e/host-pages:/usr/share/nginx/html:ro
+      # Rendered from e2e/host-pages by the E2E global setup (e2e/host-pages.ts).
+      - ${AILOOM_E2E_HOST_PAGES_DIR:-../e2e/.host-pages/ailoom-e2e}:/usr/share/nginx/html:ro
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost/hostile.html']
       interval: 5s
@@ -43,7 +47,7 @@ services:
   mailpit:
     image: axllent/mailpit
     ports:
-      - '127.0.0.1:18025:8025'
+      - '127.0.0.1:${AILOOM_E2E_MAILPIT_PORT:-18025}:8025'
     healthcheck:
       test: ['CMD', '/mailpit', 'readyz']
       interval: 5s

@@ -3,6 +3,7 @@ export const notifications = {
   title: 'Notifications',
   empty: 'You’re all caught up.',
   markAllRead: 'Mark all read',
+  markAllReadError: 'Could not mark all notifications as read. Please try again.',
   preferences: 'Notification preferences',
   preferencesDescription: 'Choose which workspace notifications appear here and arrive by email.',
   email: 'Email',
@@ -11,6 +12,10 @@ export const notifications = {
   save: 'Save preferences',
   saving: 'Saving…',
   loadError: 'Could not load notifications.',
+  loadOlder: 'Load older',
+  loadingOlder: 'Loading…',
+  retryOlder: 'Retry',
+  loadOlderError: 'Could not load older notifications.',
   preferencesError: 'Could not load notification preferences.',
   saveError: 'Could not save notification preferences.',
   types: {

@@ -129,4 +129,34 @@ describe('AgentOperationsRepository', () => {
     expect(firstScan).toHaveLength(2);
     expect(secondScan).toHaveLength(0);
   });
+
+  it('persists response and resolution deadlines after a configured closed date', async () => {
+    const { workspaceId, conversationIds } = await seedHandoffs();
+    const conversationId = conversationIds[0] ?? '';
+    const handoffAt = new Date('2026-12-22T10:00:00.000Z');
+    await ds.query(
+      `UPDATE conversations SET handoff_requested_at = $3 WHERE workspace_id = $1 AND id = $2`,
+      [workspaceId, conversationId, handoffAt],
+    );
+    const policy = structuredClone(DEFAULT_AGENT_OPERATIONS_POLICY);
+    policy.sla.businessHours.tuesday = [{ start: '09:00', end: '17:00' }];
+    policy.sla.businessHours.wednesday = [{ start: '09:00', end: '17:00' }];
+    policy.sla.dateOverrides = [{ date: '2026-12-22', intervals: [] }];
+    policy.sla.targets.normal.firstResponseMinutes = 60;
+    policy.sla.targets.normal.resolutionMinutes = 120;
+    await ds.query('UPDATE workspaces SET agent_operations = $2 WHERE id = $1', [
+      workspaceId,
+      JSON.stringify(policy),
+    ]);
+
+    await repository.initializeSla(workspaceId, conversationId);
+    const [row] = await ds.query<{ first_response_due_at: Date; resolution_due_at: Date }[]>(
+      `SELECT first_response_due_at, resolution_due_at
+         FROM conversations WHERE workspace_id = $1 AND id = $2`,
+      [workspaceId, conversationId],
+    );
+
+    expect(row?.first_response_due_at.toISOString()).toBe('2026-12-23T10:00:00.000Z');
+    expect(row?.resolution_due_at.toISOString()).toBe('2026-12-23T11:00:00.000Z');
+  });
 });

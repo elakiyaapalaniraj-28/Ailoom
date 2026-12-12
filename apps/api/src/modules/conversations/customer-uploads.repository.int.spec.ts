@@ -4,7 +4,10 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { getTestDataSource, resetDatabase } from '../../../test/helpers/db';
 import { createUser, createWorkspace } from '../../../test/helpers/factories';
+import { loadConfig } from '../../common/config';
+import { MemoryStorage } from '../../common/storage';
 import { CustomerUploadsRepository } from './customer-uploads.repository';
+import { CustomerUploadsService } from './customer-uploads.service';
 
 let ds: DataSource;
 let repository: CustomerUploadsRepository;
@@ -133,9 +136,31 @@ describe('CustomerUploadsRepository', () => {
         expiresAt: new Date(Date.now() + 60_000),
       }),
     );
+    const storage = new MemoryStorage();
+    const expiredKey = `${owner.workspaceId}/expired-object`;
+    const activeKey = `${owner.workspaceId}/active-object`;
+    await storage.put(expiredKey, Buffer.from('old'));
+    await storage.put(activeKey, Buffer.from('new'));
+    const uploads = new CustomerUploadsService(
+      ds,
+      repository,
+      storage,
+      {} as never,
+      { extract: () => Promise.resolve(null) },
+      loadConfig({
+        NODE_ENV: 'test',
+        PUBLIC_URL: 'https://support.example.com',
+        DATABASE_URL: 'postgres://user:pass@localhost:5432/ailoom',
+        AUTH_SECRET: 'a'.repeat(32),
+        WIDGET_SECRET: 'w'.repeat(32),
+        ENCRYPTION_KEYS: `v1:${'ab'.repeat(32)}`,
+        CUSTOMER_UPLOAD_MAX_MB: '1',
+      }),
+    );
 
-    await expect(repository.expiredBatch()).resolves.toMatchObject([{ id: expired.id }]);
-    await repository.deleteFiles([expired.id]);
+    await expect(uploads.deleteExpired()).resolves.toBe(1);
+    await expect(storage.exists(expiredKey)).resolves.toBe(false);
+    await expect(storage.exists(activeKey)).resolves.toBe(true);
     await expect(
       repository.findForStaff(owner.workspaceId, owner.conversationId, expired.id),
     ).resolves.toBeNull();

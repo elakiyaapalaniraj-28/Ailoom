@@ -35,9 +35,9 @@ import {
   SessionOnly,
   type Principal,
 } from '../auth';
-import { ConversationsService } from './conversations.service';
-import { CustomerUploadsService } from './customer-uploads.service';
-import { VisitorBlocksService } from './visitor-blocks.service';
+import { type ConversationsService } from './conversations.service';
+import { type CustomerUploadsService } from './customer-uploads.service';
+import { type VisitorBlocksService } from './visitor-blocks.service';
 
 interface MultipartUpload {
   buffer: Buffer;
@@ -100,6 +100,7 @@ export class ConversationsController {
       ...(query.assignedTo === undefined ? {} : { assignedTo: query.assignedTo }),
       ...(query.priority === undefined ? {} : { priority: query.priority }),
       ...(query.tag === undefined ? {} : { tag: query.tag }),
+      ...(query.hasAttachments === undefined ? {} : { hasAttachments: query.hasAttachments }),
       ...(query.q === undefined ? {} : { q: query.q }),
       limit: 100,
     };

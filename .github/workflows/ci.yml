@@ -440,6 +440,8 @@ jobs:
           cache-from: type=gha,scope=web
       - name: Install Chromium
         run: pnpm --filter @app/e2e exec playwright install --with-deps chromium
+      - name: Stack settings
+        run: pnpm --filter @app/e2e test:stack
       - name: Browser tests
         run: pnpm e2e
       - name: Upload Playwright report

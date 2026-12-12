@@ -9,6 +9,7 @@ const searchSchema = z.object({
   status: z.string().optional(),
   assignedTo: z.string().optional(),
   q: z.string().optional(),
+  hasAttachments: z.enum(['true', 'false']).optional(),
   cursor: z.string().optional(),
 });
 

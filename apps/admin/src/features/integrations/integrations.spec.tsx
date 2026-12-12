@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { strings } from '@/strings';
-import { mockApi } from '@/test/fetch';
+import { apiError, mockApi } from '@/test/fetch';
 import { renderWithQuery } from '@/test/render';
 import type {
   IntegrationDeliveryDto,
@@ -186,6 +186,37 @@ describe('IntegrationsSettings', () => {
     expect(screen.getAllByText(strings.integrations.beta)).toHaveLength(2);
   });
 
+  it('shows a recoverable request error when the connection test is rejected', async () => {
+    const active = { ...INTEGRATION, status: 'active' as const };
+    let failing = true;
+    const calls = mockApi({
+      [`GET /api/v1/workspaces/${WS}/integrations`]: [200, [active]],
+      [`GET /api/v1/workspaces/${WS}/integrations/${INTEGRATION.id}/deliveries`]: [200, []],
+      [`GET /api/v1/workspaces/${WS}/webhooks`]: [200, []],
+      [`POST /api/v1/workspaces/${WS}/integrations/${INTEGRATION.id}/test`]: () => {
+        if (failing) return [503, apiError('integration_test_failed')];
+        return [200, { ok: true, provider: 'hubspot', externalAccountId: null }];
+      },
+    });
+
+    renderWithQuery(<IntegrationsSettings workspaceId={WS} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: strings.integrations.test }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      strings.integrations.testRequestError,
+    );
+    // The button stays available for a retry.
+    expect(screen.getByRole('button', { name: strings.integrations.test })).toBeEnabled();
+
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: strings.integrations.test }));
+
+    expect(await screen.findByText(strings.integrations.testOk)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2);
+  });
+
   it('shows the Zendesk callback URL and latest case status without exposing the secret', async () => {
     const zendesk = {
       ...INTEGRATION,
@@ -284,5 +315,42 @@ describe('IntegrationsSettings', () => {
             `/api/v1/workspaces/${WS}/webhooks/${WEBHOOK.id}/deliveries/${DELIVERY.id}/replay`,
       ),
     ).toBe(true);
+  });
+
+  it('shows accessible replay failure feedback, keeps the delivery retryable, and clears on retry', async () => {
+    let replayAttempts = 0;
+    let deliveryStatus: WebhookDeliveryDto['status'] = 'failed';
+    mockApi({
+      [`GET /api/v1/workspaces/${WS}/integrations`]: [200, []],
+      [`GET /api/v1/workspaces/${WS}/webhooks`]: [200, [WEBHOOK]],
+      [`GET /api/v1/workspaces/${WS}/webhooks/${WEBHOOK.id}/deliveries`]: () => [
+        200,
+        [{ ...DELIVERY, status: deliveryStatus }],
+      ],
+      [`POST /api/v1/workspaces/${WS}/webhooks/${WEBHOOK.id}/deliveries/${DELIVERY.id}/replay`]:
+        () => {
+          replayAttempts += 1;
+          if (replayAttempts === 1) return [503, apiError('internal_error')];
+          deliveryStatus = 'retrying';
+          return [204];
+        },
+    });
+
+    renderWithQuery(<IntegrationsSettings workspaceId={WS} />);
+
+    const replayButton = await screen.findByRole('button', { name: strings.webhooks.replay });
+    await userEvent.click(replayButton);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/Could not replay delivery:/);
+    expect(screen.getByText(/Failed · 6 attempts/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: strings.webhooks.replay })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: strings.webhooks.replay }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByText(/Retrying · 6 attempts/)).toBeInTheDocument();
+    });
   });
 });

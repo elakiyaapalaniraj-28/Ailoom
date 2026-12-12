@@ -9,11 +9,29 @@ separately from knowledge ingestion. Uploads require explicit visitor consent an
 current workspace, bot, visitor, and conversation. File contents are untrusted input; they cannot
 establish visitor identity or resource ownership.
 
-Text documents use bounded parsers. The API container runs local Tesseract OCR on images. Extracted
-text is limited to 4,000 characters and returned to the visitor for review. The visitor can edit or
-send that text as an ordinary message. OCR output is not stored in upload metadata or audit events
-and does not directly populate a protected action field. The verified identity and resource checks
-for any action still apply.
+## Model compatibility
+
+Visitor attachments are opt-in for each bot. Before enabling **Allow visitors to attach files** in
+the bot's Behavior settings, choose a vision-capable primary chat model and, if configured, a
+vision-capable fallback and economy chat model. AiLoom checks every configured route against its
+reviewed model-capability catalog. If any route is missing from that catalog or is not marked as
+supporting image input, the setting stays unavailable and the API rejects an attempt to enable it.
+
+A successful credential test or a model appearing in a provider's list does not establish image
+support. This matters especially for OpenAI-compatible gateways: they pass the supplied model ID to
+the endpoint, but AiLoom does not assume that an unknown or custom ID accepts images, even when the
+gateway itself implements image inputs. Select a model that AiLoom's catalog lists as vision-capable.
+Custom IDs need a reviewed catalog entry in AiLoom before they can satisfy this check; there is no
+instance setting that can mark an unknown ID as vision-capable. See [Providers](/providers/) for
+model setup and [OpenAI-compatible endpoints](/providers/openai-compatible/) for gateway details.
+
+Text documents use bounded local parsers, and the API container runs local Tesseract OCR on images.
+Extracted text is limited to 4,000 characters and returned to the visitor for review. The visitor
+can edit or send that text as an ordinary message. OCR output is not stored in upload metadata or
+audit events and does not directly populate a protected action field. The verified identity and
+resource checks for any action still apply. This processing is separate from chat-model vision
+support: local parsers and OCR do not change a model's catalog capability or make a text-only model
+eligible for visitor attachments.
 
 The widget and inbox provide scoped download links. Downloads are authorized against the visitor's
 conversation or the staff member's workspace. Each upload receives a 30-day expiry timestamp, but

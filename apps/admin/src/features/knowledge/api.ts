@@ -46,10 +46,19 @@ export function useSources(workspaceId: string, botId: string) {
 }
 
 export function useSource(workspaceId: string, botId: string, sourceId: string) {
-  return useQuery({
-    queryKey: sourceKey(workspaceId, sourceId),
-    queryFn: () =>
-      api(`${botPath(workspaceId, botId)}/sources/${sourceId}`, { schema: sourceDetailSchema }),
+  return useInfiniteQuery({
+    queryKey: [...sourceKey(workspaceId, sourceId), botId] as const,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams();
+      if (pageParam !== undefined) params.set('cursor', pageParam);
+      const query = params.toString();
+      return api(
+        `${botPath(workspaceId, botId)}/sources/${sourceId}${query === '' ? '' : `?${query}`}`,
+        { schema: sourceDetailSchema },
+      );
+    },
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 }
 

@@ -40,6 +40,7 @@ export interface InboxFilters {
   assignedTo?: string | undefined;
   priority?: string | undefined;
   tag?: string | undefined;
+  hasAttachments?: 'true' | 'false' | undefined;
   q?: string | undefined;
   cursor?: string | undefined;
   limit?: number | undefined;

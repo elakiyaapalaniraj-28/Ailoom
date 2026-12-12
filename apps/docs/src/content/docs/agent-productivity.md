@@ -10,8 +10,11 @@ customer replies. Changes use version checks and are shared with other open inbo
 
 ## Assignments and priorities
 
-Use the inbox filters to narrow by status, assignee, priority, bot, or message text. The inbox puts
-handoffs first, then urgent and high-priority conversations, then the most recently active item.
+Use the inbox filters to narrow by status, assignee, priority, bot, message text, or attachment
+presence. The **Attachments** filter shows all conversations, only conversations with attachments,
+or only conversations without them. The selected filter stays in the URL and also limits the CSV
+export. The inbox puts handoffs first, then urgent and high-priority conversations, then the most
+recently active item.
 Open a conversation to assign it to a workspace member or release it back to the unassigned queue.
 Owners and admins can route conversations to workspace members. Agents can assign or release work
 they are permitted to handle. A stale concurrent update returns a conflict; reload the conversation
@@ -56,10 +59,13 @@ Service targets are configured separately for first response and resolution at e
 The current priority and targets are captured when a new conversation is handed to a person; the
 response clock stops at the first agent
 reply, and the resolution clock stops when the conversation closes. Business hours use the configured
-IANA timezone and repeat weekly. Leave every day empty for a 24/7 schedule. Breaches are checked by
-the background worker about once a minute, appear on the conversation, and notify workspace owners
-and admins. The system does not apply holiday calendars, pause rules, escalation tiers, or automatic
-reassignment.
+IANA timezone and repeat weekly. Owners and admins can add date exceptions in **Settings → Agent
+operations**: an exception replaces that date's weekly hours in the configured timezone, and an
+exception with no intervals closes support for the whole local date. Agents can view the exceptions.
+They are entered manually; AiLoom does not infer holidays or sync a calendar. Leave every weekly day
+empty for a 24/7 schedule outside explicitly closed dates. Breaches are checked by the background
+worker about once a minute, appear on the conversation, and notify workspace owners and admins. The
+system does not apply pause rules, escalation tiers, or automatic reassignment.
 
 Workspace admins can automatically close idle conversations from General settings. Set the idle
 period from 1 to 720 hours; 0 disables auto-close. Conversation activity restarts the timer, and
@@ -72,6 +78,11 @@ recent conversation history, and linked CRM contact records. Sensitive-looking a
 masked until an agent chooses to reveal them. Treat contact attributes and CRM data as customer
 data: they remain workspace-scoped and are not copied into public conversation messages by the
 sidebar.
+
+To fulfill a visitor's erasure request, a workspace owner or admin can open one of the visitor's
+conversations, choose **Erase visitor data** in the sidebar's **Privacy** section, and confirm. The
+[data-handling guide](/data-handling/#retention-and-deletion) describes which workspace records are
+removed and what remains in backups or external services.
 
 ## Saved replies and internal notes
 

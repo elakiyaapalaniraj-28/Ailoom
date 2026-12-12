@@ -2,7 +2,9 @@
 import type { AgentOperationsPolicy } from '@app/shared';
 
 type BusinessHours = AgentOperationsPolicy['sla']['businessHours'];
+type DateOverride = AgentOperationsPolicy['sla']['dateOverrides'][number];
 type BusinessDay = keyof BusinessHours;
+type LocalDate = Pick<LocalParts, 'year' | 'month' | 'day'>;
 
 interface LocalParts {
   year: number;
@@ -23,7 +25,7 @@ const WEEKDAYS: readonly BusinessDay[] = [
   'saturday',
 ];
 const MINUTE_MS = 60_000;
-const MAX_SEARCH_DAYS = 370;
+const MAX_SEARCH_DAYS = 740;
 
 function localParts(date: Date, timeZone: string): LocalParts {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -37,15 +39,15 @@ function localParts(date: Date, timeZone: string): LocalParts {
     hourCycle: 'h23',
   }).formatToParts(date);
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  const weekday = values['weekday']?.toLowerCase();
-  if (!WEEKDAYS.includes(weekday as BusinessDay)) throw new Error('Invalid local weekday.');
+  const weekday = values.weekday?.toLowerCase();
+  if (!WEEKDAYS.includes(weekday)) throw new Error('Invalid local weekday.');
   return {
-    year: Number(values['year']),
-    month: Number(values['month']),
-    day: Number(values['day']),
-    hour: Number(values['hour']),
-    minute: Number(values['minute']),
-    weekday: weekday as BusinessDay,
+    year: Number(values.year),
+    month: Number(values.month),
+    day: Number(values.day),
+    hour: Number(values.hour),
+    minute: Number(values.minute),
+    weekday: weekday,
   };
 }
 
@@ -82,20 +84,43 @@ function addLocalDays(parts: LocalParts, days: number): Pick<LocalParts, 'year' 
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
+function dateKey({ year, month, day }: LocalDate): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function intervalWindows(
   day: BusinessDay,
   date: Pick<LocalParts, 'year' | 'month' | 'day'>,
   businessHours: BusinessHours,
   timeZone: string,
+  dateOverrides: ReadonlyMap<string, DateOverride>,
+  useFullDayWhenWeeklyHoursEmpty = false,
 ): { start: Date; end: Date }[] {
-  return businessHours[day].map(({ start, end }) => {
+  const override = dateOverrides.get(dateKey(date));
+  if (override?.intervals.length === 0) return [];
+  const configuredWindows =
+    override?.intervals ??
+    (useFullDayWhenWeeklyHoursEmpty &&
+    Object.values(businessHours).every((windows) => windows.length === 0)
+      ? [{ start: '00:00', end: '00:00', fullDay: true }]
+      : businessHours[day]);
+  return configuredWindows.map((window) => {
+    const { start, end } = window;
+    const fullDay = 'fullDay' in window;
     const endsNextDay = end < start;
-    const endDate = endsNextDay
-      ? addLocalDays({ ...date, hour: 0, minute: 0, weekday: day }, 1)
-      : date;
+    const endDate =
+      fullDay || endsNextDay
+        ? addLocalDays({ ...date, hour: 0, minute: 0, weekday: day }, 1)
+        : date;
     return {
       start: localTimeOnDate(date.year, date.month, date.day, start, timeZone),
-      end: localTimeOnDate(endDate.year, endDate.month, endDate.day, end, timeZone),
+      end: localTimeOnDate(
+        endDate.year,
+        endDate.month,
+        endDate.day,
+        fullDay || (endsNextDay && dateOverrides.has(dateKey(endDate))) ? '00:00' : end,
+        timeZone,
+      ),
     };
   });
 }
@@ -106,9 +131,14 @@ export function addBusinessMinutes(
   minutes: number | null,
   timeZone: string,
   businessHours: BusinessHours,
+  dateOverrides: readonly DateOverride[] = [],
 ): Date | null {
   if (minutes === null) return null;
-  if (Object.values(businessHours).every((windows) => windows.length === 0)) {
+  const overridesByDate = new Map(dateOverrides.map((override) => [override.date, override]));
+  if (
+    overridesByDate.size === 0 &&
+    Object.values(businessHours).every((windows) => windows.length === 0)
+  ) {
     return new Date(start.getTime() + minutes * MINUTE_MS);
   }
 
@@ -122,9 +152,14 @@ export function addBusinessMinutes(
     const weekdayIndex = (WEEKDAYS.indexOf(startParts.weekday) + offset + 7) % 7;
     const day = WEEKDAYS[weekdayIndex];
     if (day === undefined) continue;
-    const windows = intervalWindows(day, date, businessHours, timeZone).sort(
-      (left, right) => left.start.getTime() - right.start.getTime(),
-    );
+    const windows = intervalWindows(
+      day,
+      date,
+      businessHours,
+      timeZone,
+      overridesByDate,
+      overridesByDate.size > 0,
+    ).sort((left, right) => left.start.getTime() - right.start.getTime());
     for (const window of windows) {
       const windowStart = Math.max(cursor.getTime(), window.start.getTime());
       const availableMs = window.end.getTime() - windowStart;
@@ -149,12 +184,14 @@ export function slaDeadlines(
       target.firstResponseMinutes,
       sla.timeZone,
       sla.businessHours,
+      sla.dateOverrides,
     ),
     resolutionDueAt: addBusinessMinutes(
       start,
       target.resolutionMinutes,
       sla.timeZone,
       sla.businessHours,
+      sla.dateOverrides,
     ),
   };
 }

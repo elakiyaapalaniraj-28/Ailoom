@@ -86,10 +86,20 @@ copies delivered to an email, CRM, or webhook provider.
 
 Deleting a workspace queues a background purge of that workspace's database records and
 uploaded files. Keep the worker running and check its logs to confirm the purge completed.
-Existing backups remain until the operator's backup lifecycle removes them. Deleting a user
-account is not a contact-data export or erasure workflow. This release has no general
-contact-level export/erasure tool; operators must review applicable requests across the
-database, uploaded files, backups, logs, and connected services.
+Existing backups remain until the operator's backup lifecycle removes them.
+
+Workspace owners and admins can fulfill a contact erasure request from an associated conversation
+in the shared inbox: open the conversation, choose **Erase visitor data** in the sidebar's **Privacy**
+section, and confirm. The [agent guide's contact sidebar section](/agent-productivity/#customer-context)
+describes that workflow. Erasure deletes the contact profile and its workspace conversation
+history and messages, local CRM-link records, upload records and stored file objects, conversation
+traces, tool invocations, and related integration events and webhook deliveries. Other contacts
+are unaffected. AiLoom keeps an audit event with the erased contact ID and counts of its conversations
+and uploads.
+
+Erasure does not remove backups, host logs, or copies already sent to external CRM, webhook, email,
+or model providers. Operators must handle those copies using their backup and provider retention
+controls. Deleting a user account is not a contact-data export or erasure workflow.
 
 ## Backups, keys, and access
 

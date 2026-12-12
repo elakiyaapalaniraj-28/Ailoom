@@ -28,7 +28,7 @@ export const Route = createFileRoute('/_app/w/$workspaceId/knowledge')({
           <Link
             to="/w/$workspaceId/knowledge/freshness"
             params={{ workspaceId }}
-            search={{ days: 90 }}
+            search={{ days: 90, status: 'all' }}
             className="ml-4 mt-2 inline-block text-sm font-medium underline underline-offset-4"
           >
             {strings.knowledge.freshness.title}

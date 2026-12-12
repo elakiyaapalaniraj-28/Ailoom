@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 
 import { FormAlert } from '@/components/form-alert';
 import { NativeSelect } from '@/components/native-select';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBots } from '@/features/bots/api';
 import { errorMessage } from '@/lib/error-message';
@@ -22,12 +23,28 @@ export function FreshnessReport({
 }) {
   const bots = useBots(workspaceId);
   const report = useFreshness(workspaceId, filters);
-  if (report.isError) return <FormAlert message={errorMessage(report.error)} />;
+  if (report.isError)
+    return (
+      <section className="space-y-3">
+        <FormAlert message={errorMessage(report.error)} />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={report.isFetching}
+          onClick={() => {
+            void report.refetch();
+          }}
+        >
+          {strings.knowledge.freshness.retry}
+        </Button>
+      </section>
+    );
   if (report.isPending) return <Skeleton className="h-40 w-full" />;
   const items = report.data.pages.flatMap((page) => page.data);
   return (
     <section className="space-y-4">
-      <div className="grid gap-4 border-b pb-5 sm:grid-cols-2 lg:max-w-2xl">
+      <div className="grid gap-4 border-b pb-5 sm:grid-cols-2 lg:max-w-4xl lg:grid-cols-3">
         <label className="grid gap-2 text-sm font-medium">
           {strings.knowledge.freshness.days}
           <NativeSelect
@@ -51,7 +68,11 @@ export function FreshnessReport({
             value={filters.botId ?? ''}
             onChange={(event) => {
               const botId = event.currentTarget.value;
-              onChange({ days: filters.days, ...(botId === '' ? {} : { botId }) });
+              onChange({
+                days: filters.days,
+                status: filters.status,
+                ...(botId === '' ? {} : { botId }),
+              });
             }}
           >
             <option value="">{strings.knowledge.freshness.allBots}</option>
@@ -62,11 +83,31 @@ export function FreshnessReport({
             ))}
           </NativeSelect>
         </label>
+        <label className="grid gap-2 text-sm font-medium">
+          {strings.knowledge.freshness.status}
+          <NativeSelect
+            className="w-full"
+            value={filters.status}
+            onChange={(event) => {
+              onChange({
+                ...filters,
+                status: event.currentTarget.value as FreshnessQuery['status'],
+              });
+            }}
+          >
+            <option value="all">{strings.knowledge.freshness.allStatuses}</option>
+            <option value="stale">{strings.knowledge.freshness.staleOnly}</option>
+            <option value="unreachable">{strings.knowledge.freshness.unreachableOnly}</option>
+            <option value="removed">{strings.knowledge.freshness.removedOnly}</option>
+          </NativeSelect>
+        </label>
       </div>
       {bots.isError ? <FormAlert message={errorMessage(bots.error)} /> : null}
       {items.length === 0 ? (
         <p className="empty-state text-sm text-muted-foreground">
-          {strings.knowledge.freshness.empty}
+          {filters.status === 'all'
+            ? strings.knowledge.freshness.empty
+            : strings.knowledge.freshness.noMatches}
         </p>
       ) : (
         <ul className="divide-y rounded-lg border bg-card">

@@ -6,7 +6,10 @@ import { loadConfig } from '../../common/config';
 import { MalwareDetectedError, MemoryStorage } from '../../common/storage';
 import { asBotId, asContactId, asConversationId, asWorkspaceId } from '../../db/ids';
 import type { CurrentVisitorData } from '../widget/widget-rate-limits';
-import { type CustomerUploadsRepository } from './customer-uploads.repository';
+import {
+  type CustomerUploadRow,
+  type CustomerUploadsRepository,
+} from './customer-uploads.repository';
 import { CustomerUploadsService } from './customer-uploads.service';
 
 const WORKSPACE = asWorkspaceId('0190b000-0000-7000-8000-000000000003');
@@ -35,6 +38,8 @@ describe('CustomerUploadsService', () => {
   let scan: ReturnType<typeof vi.fn>;
   let insert: ReturnType<typeof vi.fn>;
   let extractImage: ReturnType<typeof vi.fn>;
+  let expiredBatch: ReturnType<typeof vi.fn>;
+  let deleteFiles: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     storage = new MemoryStorage();
@@ -43,10 +48,14 @@ describe('CustomerUploadsService', () => {
     scan = vi.fn(() => Promise.resolve(undefined));
     insert = vi.fn(() => Promise.resolve({ id: FILE, createdAt: '2026-12-05T00:00:00.000Z' }));
     extractImage = vi.fn(() => Promise.resolve('Invoice number: 42'));
+    expiredBatch = vi.fn(() => Promise.resolve([]));
+    deleteFiles = vi.fn(() => Promise.resolve(undefined));
     const repository = {
       conversationBelongsTo,
       conversationOwner,
       insert,
+      expiredBatch,
+      deleteFiles,
     } as unknown as CustomerUploadsRepository;
     const ds = {
       transaction: async <T>(callback: (manager: object) => Promise<T>) =>
@@ -57,7 +66,7 @@ describe('CustomerUploadsService', () => {
       repository,
       storage,
       { scan } as never,
-      { extract: extractImage } as never,
+      { extract: extractImage },
       config(),
     );
   });
@@ -214,5 +223,58 @@ describe('CustomerUploadsService', () => {
     expect(extractImage).toHaveBeenCalledOnce();
     expect(result.previewText).toBe('Invoice number: 42');
     expect(insert).toHaveBeenCalledOnce();
+  });
+
+  it('retries expired-upload cleanup safely after a partial storage deletion failure', async () => {
+    const first: CustomerUploadRow = {
+      id: FILE,
+      workspace_id: WORKSPACE,
+      bot_id: BOT,
+      contact_id: CONTACT,
+      conversation_id: CONVERSATION,
+      storage_key: `${WORKSPACE}/expired-first`,
+      filename: 'first.txt',
+      mime_type: 'text/plain',
+      size_bytes: '3',
+      created_at: new Date('2026-01-01T00:00:00.000Z'),
+      uploader_type: 'visitor',
+    };
+    const second: CustomerUploadRow = {
+      ...first,
+      id: '0190b000-0000-7000-8000-000000000007',
+      storage_key: `${WORKSPACE}/expired-second`,
+      filename: 'second.txt',
+    };
+    expiredBatch
+      .mockResolvedValueOnce([first, second])
+      .mockResolvedValueOnce([first, second])
+      .mockResolvedValueOnce([]);
+    await storage.put(first.storage_key, Buffer.from('one'));
+    await storage.put(second.storage_key, Buffer.from('two'));
+
+    const deleteObject = storage.delete.bind(storage);
+    let failSecondDelete = true;
+    const deleteSpy = vi.spyOn(storage, 'delete').mockImplementation(async (key) => {
+      if (key === second.storage_key && failSecondDelete) {
+        failSecondDelete = false;
+        throw new Error('temporary storage failure');
+      }
+      await deleteObject(key);
+    });
+
+    await expect(service.deleteExpired()).rejects.toThrow('temporary storage failure');
+    expect(await storage.exists(first.storage_key)).toBe(false);
+    expect(await storage.exists(second.storage_key)).toBe(true);
+    expect(deleteFiles).not.toHaveBeenCalled();
+
+    await expect(service.deleteExpired()).resolves.toBe(2);
+    expect(deleteSpy).toHaveBeenCalledTimes(4);
+    expect(deleteFiles).toHaveBeenCalledExactlyOnceWith([first.id, second.id]);
+    const lastStorageDeleteCall =
+      deleteSpy.mock.invocationCallOrder.at(-1) ?? Number.MAX_SAFE_INTEGER;
+    const metadataDeleteCall = deleteFiles.mock.invocationCallOrder[0] ?? 0;
+    expect(lastStorageDeleteCall).toBeLessThan(metadataDeleteCall);
+    expect(await storage.exists(first.storage_key)).toBe(false);
+    expect(await storage.exists(second.storage_key)).toBe(false);
   });
 });

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
+    "test:stack": "vitest run stack-settings.spec.ts host-pages.spec.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
@@ -17,6 +18,7 @@
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "jiti": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

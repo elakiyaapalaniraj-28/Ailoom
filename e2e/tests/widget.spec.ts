@@ -4,10 +4,10 @@ import { type APIRequestContext, type APIResponse, type Page } from '@playwright
 import { request as playwrightRequest } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { BASE_URL, WIDGET_PLATFORM_MODE } from '../stack';
+import { BASE_URL, HOST_LOOPBACK_URL, HOST_URL } from '../stack';
 
 const API = '/api/v1';
-const HOST = 'http://shop.localhost:8090';
+const HOST = HOST_URL;
 const ORIGIN = HOST;
 const FAQ =
   'Refunds are processed within five business days. Contact support with your order number to start a return.';
@@ -197,16 +197,18 @@ async function seedInteractions(api: APIRequestContext, seeded: Seed): Promise<I
   return { publicKey: bot.publicKey };
 }
 
-function hostUrl(path: string, publicKey: string): string {
-  return `${HOST}/${path}?key=${encodeURIComponent(publicKey)}&platform=${WIDGET_PLATFORM_MODE}`;
+function hostUrl(path: string, publicKey: string, locale?: string): string {
+  const params = new URLSearchParams({ key: publicKey });
+  if (locale !== undefined) params.set('locale', locale);
+  return `${HOST}/${path}?${params}`;
 }
 
 /** Opens the host page, waits for the launcher, and opens the booted panel. */
-async function open(page: Page, path: string, publicKey: string): Promise<void> {
+async function open(page: Page, path: string, publicKey: string, locale?: string): Promise<void> {
   const booted = page.waitForResponse((response) =>
     response.url().includes('/api/widget/v1/conversations/current'),
   );
-  await page.goto(hostUrl(path, publicKey));
+  await page.goto(hostUrl(path, publicKey, locale));
   const launcher = page.getByRole('button', { name: 'Open chat' });
   await expect(launcher).toBeVisible();
   await launcher.click();
@@ -330,6 +332,29 @@ test.describe('widget on host pages', () => {
     const composerBox = await composer(page).boundingBox();
     expect(composerBox).not.toBeNull();
     expect((composerBox?.y ?? 0) + (composerBox?.height ?? 0)).toBeLessThanOrEqual(500);
+  });
+
+  test('loads non-English locales and falls back to English without mobile overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+
+    for (const { locale, closeLabel } of [
+      { locale: 'es', closeLabel: 'Cerrar chat' },
+      { locale: 'de', closeLabel: 'Chat schließen' },
+      { locale: 'xx', closeLabel: 'Close chat' },
+    ]) {
+      await open(page, 'hostile.html', seedData.publicKey, locale);
+
+      const panel = page.getByRole('dialog', { name: 'Support' });
+      await expect(panel.getByRole('button', { name: closeLabel })).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        .toBe(true);
+      await expect
+        .poll(() => panel.evaluate((element) => element.scrollWidth <= element.clientWidth))
+        .toBe(true);
+    }
   });
 
   test('has no serious or critical axe violations with the panel open', async ({ page }) => {
@@ -462,7 +487,7 @@ test.describe('widget on host pages', () => {
 
   test('shows unavailable on an origin the bot does not allow', async ({ page }) => {
     await page.goto(
-      `http://127.0.0.1:8090/hostile.html?key=${encodeURIComponent(seedData.publicKey)}&platform=${WIDGET_PLATFORM_MODE}`,
+      `${HOST_LOOPBACK_URL}/hostile.html?key=${encodeURIComponent(seedData.publicKey)}`,
     );
     await page.getByRole('button', { name: 'Open chat' }).click();
     await expect(page.getByText('Chat is unavailable right now.')).toBeVisible();

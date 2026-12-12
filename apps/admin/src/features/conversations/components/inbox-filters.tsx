@@ -9,7 +9,7 @@ import { CONVERSATION_STATUSES, PRIORITIES } from '@app/shared';
 
 import type { InboxFilters as Filters } from '../api';
 
-type TextFilter = 'botId' | 'status' | 'assignedTo' | 'priority' | 'q' | 'tag';
+type TextFilter = 'botId' | 'status' | 'assignedTo' | 'priority' | 'q' | 'tag' | 'hasAttachments';
 
 function setFilter(filters: Filters, key: TextFilter, value: string): Filters {
   const kept = Object.fromEntries(
@@ -63,7 +63,7 @@ export function InboxFilters({
           </Button>
         ) : null}
       </div>
-      <div className="grid grid-cols-2 items-end gap-3 @4xl:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))] [&_select]:w-full">
+      <div className="grid grid-cols-2 items-end gap-3 @4xl:grid-cols-[minmax(0,2fr)_repeat(6,minmax(0,1fr))] [&_select]:w-full">
         <div className="col-span-2 min-w-0 space-y-2 @4xl:col-span-1">
           <Label htmlFor="inbox-search">{strings.conversations.search}</Label>
           <Input
@@ -150,6 +150,20 @@ export function InboxFilters({
               onChange(setFilter(filters, 'tag', event.target.value.trim().toLowerCase()));
             }}
           />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="inbox-has-attachments">{strings.conversations.hasAttachments}</Label>
+          <NativeSelect
+            id="inbox-has-attachments"
+            value={filters.hasAttachments ?? ''}
+            onChange={(event) => {
+              onChange(setFilter(filters, 'hasAttachments', event.target.value));
+            }}
+          >
+            <option value="">{strings.conversations.allAttachmentStates}</option>
+            <option value="true">{strings.conversations.withAttachments}</option>
+            <option value="false">{strings.conversations.withoutAttachments}</option>
+          </NativeSelect>
         </div>
       </div>
     </form>
