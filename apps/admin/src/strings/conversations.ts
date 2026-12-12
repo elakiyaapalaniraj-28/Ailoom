@@ -56,6 +56,8 @@ export const conversations = {
   noCrmRecords: 'No linked CRM records.',
   unknown: 'Unknown',
   copy: 'Copy',
+  copySuccess: 'Copied.',
+  copyFailed: 'Could not copy. Select and copy the value manually.',
   anyone: 'Anyone',
   me: 'Me',
   unassigned: 'Unassigned',
