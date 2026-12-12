@@ -5,10 +5,10 @@ import { request as playwrightRequest } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
 import { mailpit } from '../mailpit';
-import { BASE_URL, WIDGET_PLATFORM_MODE } from '../stack';
+import { BASE_URL, HOST_URL } from '../stack';
 
 const API = '/api/v1';
-const HOST = 'http://shop.localhost:8090';
+const HOST = HOST_URL;
 const OWNER = { email: 'owner@acme.test', password: 'lighthouse kettle 2026' };
 const FAQ =
   'Refunds are processed within five business days. Contact support with your order number to start a return.';
@@ -134,9 +134,7 @@ test('a visitor hands off, an agent replies, hands back, and the next answer is 
   const booted = page.waitForResponse((response) =>
     response.url().includes('/api/widget/v1/conversations/current'),
   );
-  await page.goto(
-    `${HOST}/hostile.html?key=${encodeURIComponent(seeded.publicKey)}&platform=${WIDGET_PLATFORM_MODE}`,
-  );
+  await page.goto(`${HOST}/hostile.html?key=${encodeURIComponent(seeded.publicKey)}`);
   await page.getByRole('button', { name: 'Open chat' }).click();
   await booted;
   await expect(page.getByRole('dialog', { name: 'Support' })).toBeVisible();

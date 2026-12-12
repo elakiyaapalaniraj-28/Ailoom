@@ -2,10 +2,10 @@
 import { type APIRequestContext, type APIResponse, type Page, request } from '@playwright/test';
 
 import { applyApiSession, expect, test } from '../fixtures';
-import { BASE_URL } from '../stack';
+import { BASE_URL, HOST_URL } from '../stack';
 
 const API = '/api/v1';
-const HOST = 'http://shop.localhost:8090';
+const HOST = HOST_URL;
 
 async function json<T>(response: APIResponse): Promise<T> {
   if (!response.ok())

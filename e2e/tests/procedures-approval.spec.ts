@@ -3,10 +3,10 @@ import { type APIRequestContext, type APIResponse, request } from '@playwright/t
 
 import { applyApiSession, expect, test } from '../fixtures';
 import { mailpit } from '../mailpit';
-import { BASE_URL, WIDGET_PLATFORM_MODE } from '../stack';
+import { BASE_URL, HOST_URL } from '../stack';
 
 const API = '/api/v1';
-const HOST = 'http://shop.localhost:8090';
+const HOST = HOST_URL;
 const ACTION_ORIGIN = 'https://orders.example.test';
 async function json<T>(response: APIResponse): Promise<T> {
   if (!response.ok()) {
@@ -221,9 +221,7 @@ test('visitor confirms a procedure through the embedded widget', async ({ page, 
     );
     await json(await api.patch(`${procedures}/control`, { data: { enabled: true } }));
 
-    await page.goto(
-      `${HOST}/hostile.html?key=${encodeURIComponent(bot.publicKey)}&platform=${WIDGET_PLATFORM_MODE}`,
-    );
+    await page.goto(`${HOST}/hostile.html?key=${encodeURIComponent(bot.publicKey)}`);
     await page.getByRole('button', { name: 'Open chat' }).click();
     await expect(page.getByRole('dialog', { name: 'Support' })).toBeVisible();
     const composer = page.getByRole('textbox', { name: 'Type your message…' });
@@ -428,9 +426,7 @@ test('visitor confirmation in the browser gates a real action write', async ({
         response.request().method() === 'POST' &&
         response.url().includes('/api/widget/v1/sessions'),
     );
-    await page.goto(
-      `${HOST}/hostile.html?key=${encodeURIComponent(bot.publicKey)}&platform=${WIDGET_PLATFORM_MODE}`,
-    );
+    await page.goto(`${HOST}/hostile.html?key=${encodeURIComponent(bot.publicKey)}`);
     await page.getByRole('button', { name: 'Open chat' }).click();
     await expect(page.getByRole('dialog', { name: 'Support' })).toBeVisible();
     const sessionResponseValue = await sessionResponse;

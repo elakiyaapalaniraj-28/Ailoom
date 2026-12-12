@@ -4,10 +4,10 @@ import { type APIRequestContext, type APIResponse, type Page } from '@playwright
 import { request as playwrightRequest } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { BASE_URL, WIDGET_PLATFORM_MODE } from '../stack';
+import { BASE_URL, HOST_LOOPBACK_URL, HOST_URL } from '../stack';
 
 const API = '/api/v1';
-const HOST = 'http://shop.localhost:8090';
+const HOST = HOST_URL;
 const ORIGIN = HOST;
 const FAQ =
   'Refunds are processed within five business days. Contact support with your order number to start a return.';
@@ -198,7 +198,7 @@ async function seedInteractions(api: APIRequestContext, seeded: Seed): Promise<I
 }
 
 function hostUrl(path: string, publicKey: string, locale?: string): string {
-  const params = new URLSearchParams({ key: publicKey, platform: WIDGET_PLATFORM_MODE });
+  const params = new URLSearchParams({ key: publicKey });
   if (locale !== undefined) params.set('locale', locale);
   return `${HOST}/${path}?${params}`;
 }
@@ -487,7 +487,7 @@ test.describe('widget on host pages', () => {
 
   test('shows unavailable on an origin the bot does not allow', async ({ page }) => {
     await page.goto(
-      `http://127.0.0.1:8090/hostile.html?key=${encodeURIComponent(seedData.publicKey)}&platform=${WIDGET_PLATFORM_MODE}`,
+      `${HOST_LOOPBACK_URL}/hostile.html?key=${encodeURIComponent(seedData.publicKey)}`,
     );
     await page.getByRole('button', { name: 'Open chat' }).click();
     await expect(page.getByText('Chat is unavailable right now.')).toBeVisible();

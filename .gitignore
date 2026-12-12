@@ -11,6 +11,7 @@ coverage
 apps/api/models/*
 !apps/api/models/manifest.json
 playwright-report
+e2e/.host-pages/
 test-results
 .astro/
 
