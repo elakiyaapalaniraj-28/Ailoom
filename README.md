@@ -8,7 +8,7 @@
 
 **Self-hosted AI customer support with a shared human inbox and controlled actions.** AiLoom answers from your support knowledge, shows its sources, completes approved customer tasks through reviewed APIs, and hands conversations to your team when a person is needed.
 
-[Get started](https://li4nee.github.io/Ailoom/getting-started/) · [Read the docs](https://li4nee.github.io/Ailoom/) · [Contribute](CONTRIBUTING.md)
+[Get started](https://li4nee.github.io/Ailoom/getting-started/) · [Documentation](https://li4nee.github.io/Ailoom/) · [Contribute](CONTRIBUTING.md)
 
 ## Watch the core product demo
 
