@@ -66,7 +66,7 @@ describe('CustomerUploadsService', () => {
       repository,
       storage,
       { scan } as never,
-      { extract: extractImage },
+      { extract: extractImage } as never,
       config(),
     );
   });

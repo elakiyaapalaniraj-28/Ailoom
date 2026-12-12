@@ -14,7 +14,7 @@ import {
 import { AppError } from '../../common/errors';
 import type { WorkspaceId } from '../../db/ids';
 import { CurrentPrincipal, RequireRole, SessionOnly, type Principal } from '../auth';
-import { type AgentOperationsService } from './agent-operations.service';
+import { AgentOperationsService } from './agent-operations.service';
 
 class AgentOperationsPolicyDto extends createZodDto(agentOperationsPolicyUpdateSchema) {}
 class AgentPresenceDto extends createZodDto(agentPresenceUpdateSchema) {}

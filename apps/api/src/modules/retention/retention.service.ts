@@ -7,9 +7,9 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 
-import { type Clock } from '../../common/clock';
+import { Clock } from '../../common/clock';
 import { APP_CONFIG, type AppConfig } from '../../common/config';
-import { type JobsService } from '../../jobs';
+import { JobsService } from '../../jobs';
 import { type JobDef } from '../../jobs/define-job';
 import { SESSION_RETENTION_JOB } from '../auth';
 import { CONVERSATION_RETENTION_JOB, CUSTOMER_UPLOAD_RETENTION_JOB } from '../conversations';

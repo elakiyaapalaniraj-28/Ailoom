@@ -39,15 +39,15 @@ function localParts(date: Date, timeZone: string): LocalParts {
     hourCycle: 'h23',
   }).formatToParts(date);
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  const weekday = values.weekday?.toLowerCase();
-  if (!WEEKDAYS.includes(weekday)) throw new Error('Invalid local weekday.');
+  const weekday = values['weekday']?.toLowerCase();
+  if (!WEEKDAYS.includes(weekday as BusinessDay)) throw new Error('Invalid local weekday.');
   return {
-    year: Number(values.year),
-    month: Number(values.month),
-    day: Number(values.day),
-    hour: Number(values.hour),
-    minute: Number(values.minute),
-    weekday: weekday,
+    year: Number(values['year']),
+    month: Number(values['month']),
+    day: Number(values['day']),
+    hour: Number(values['hour']),
+    minute: Number(values['minute']),
+    weekday: weekday as BusinessDay,
   };
 }
 

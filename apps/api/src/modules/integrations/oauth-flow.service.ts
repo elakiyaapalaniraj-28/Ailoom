@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { type DataSource } from 'typeorm';
+import { DataSource } from 'typeorm';
 
 import type { CrmContextFieldMap, IntegrationProvider } from '@app/shared';
 
@@ -216,7 +216,8 @@ export class OAuthFlowService {
       'content-type': 'application/x-www-form-urlencoded',
     };
     if (provider === 'pipedrive') {
-      headers.authorization = `Basic ${Buffer.from(`${client.clientId}:${client.clientSecret}`).toString('base64')}`;
+      headers['authorization'] =
+        `Basic ${Buffer.from(`${client.clientId}:${client.clientSecret}`).toString('base64')}`;
     } else {
       form.set('client_id', client.clientId);
       form.set('client_secret', client.clientSecret);
@@ -300,7 +301,8 @@ export class OAuthFlowService {
       'content-type': 'application/x-www-form-urlencoded',
     };
     if (provider === 'pipedrive') {
-      headers.authorization = `Basic ${Buffer.from(`${client.clientId}:${client.clientSecret}`).toString('base64')}`;
+      headers['authorization'] =
+        `Basic ${Buffer.from(`${client.clientId}:${client.clientSecret}`).toString('base64')}`;
     } else {
       form.set('client_id', client.clientId);
       form.set('client_secret', client.clientSecret);
@@ -353,8 +355,8 @@ export class OAuthFlowService {
         ? String(token.hub_id)
         : provider === 'pipedrive' && token.company_id !== undefined
           ? String(token.company_id)
-          : provider === 'salesforce' && typeof token.id === 'string'
-            ? token.id.split('/').filter(Boolean).at(-1)
+          : provider === 'salesforce' && typeof token['id'] === 'string'
+            ? token['id'].split('/').filter(Boolean).at(-1)
             : undefined;
     return {
       accessToken,

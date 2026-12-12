@@ -35,9 +35,9 @@ import {
   SessionOnly,
   type Principal,
 } from '../auth';
-import { type ConversationsService } from './conversations.service';
-import { type CustomerUploadsService } from './customer-uploads.service';
-import { type VisitorBlocksService } from './visitor-blocks.service';
+import { ConversationsService } from './conversations.service';
+import { CustomerUploadsService } from './customer-uploads.service';
+import { VisitorBlocksService } from './visitor-blocks.service';
 
 interface MultipartUpload {
   buffer: Buffer;

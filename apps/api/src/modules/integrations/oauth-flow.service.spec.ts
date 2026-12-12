@@ -27,7 +27,7 @@ const validEnv = {
 describe('OAuthFlowService', () => {
   it('persists hashed, short-lived state and builds the provider authorization URL', async () => {
     const query = vi.fn().mockResolvedValue(undefined);
-    const service = new OAuthFlowService({ query }, loadConfig(validEnv));
+    const service = new OAuthFlowService({ query } as never, loadConfig(validEnv));
 
     const result = await service.start({
       workspaceId: '0190b000-0000-7000-8000-000000000013',
@@ -66,7 +66,7 @@ describe('OAuthFlowService', () => {
     ['https://www.zohoapis.ca', 'https://accounts.zohocloud.ca'],
   ])('uses the matching Zoho Accounts region for API origin %s', async (baseUrl, accountsUrl) => {
     const query = vi.fn().mockResolvedValue(undefined);
-    const service = new OAuthFlowService({ query }, loadConfig(validEnv));
+    const service = new OAuthFlowService({ query } as never, loadConfig(validEnv));
 
     const result = await service.start({
       workspaceId: '0190b000-0000-7000-8000-000000000013',
@@ -87,7 +87,7 @@ describe('OAuthFlowService', () => {
 
   it('rejects an unknown Zoho API data-center host instead of routing OAuth to US', async () => {
     const query = vi.fn();
-    const service = new OAuthFlowService({ query }, loadConfig(validEnv));
+    const service = new OAuthFlowService({ query } as never, loadConfig(validEnv));
 
     await expect(
       service.start({
@@ -123,7 +123,7 @@ describe('OAuthFlowService', () => {
           ),
         );
       const service = new OAuthFlowService(
-        { query: vi.fn() },
+        { query: vi.fn() } as never,
         loadConfig(validEnv),
         fetcher as never,
       );
@@ -148,7 +148,7 @@ describe('OAuthFlowService', () => {
     ['https://acme.sandbox.example.net', 'https://login.salesforce.com'],
   ])('chooses the Salesforce login host for %s by hostname', async (baseUrl, origin) => {
     const query = vi.fn().mockResolvedValue(undefined);
-    const service = new OAuthFlowService({ query }, loadConfig(validEnv));
+    const service = new OAuthFlowService({ query } as never, loadConfig(validEnv));
 
     const result = await service.start({
       workspaceId: '0190b000-0000-7000-8000-000000000013',
@@ -164,7 +164,7 @@ describe('OAuthFlowService', () => {
 
   it('rejects an OAuth return URL outside the AiLoom instance', async () => {
     const query = vi.fn();
-    const service = new OAuthFlowService({ query }, loadConfig(validEnv));
+    const service = new OAuthFlowService({ query } as never, loadConfig(validEnv));
 
     await expect(
       service.start({
@@ -201,7 +201,11 @@ describe('OAuthFlowService', () => {
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
     );
-    const service = new OAuthFlowService({ query }, loadConfig(validEnv), fetcher as never);
+    const service = new OAuthFlowService(
+      { query } as never,
+      loadConfig(validEnv),
+      fetcher as never,
+    );
 
     const result = await service.complete(
       'hubspot',
@@ -232,7 +236,7 @@ describe('OAuthFlowService', () => {
       ),
     );
     const service = new OAuthFlowService(
-      { query: vi.fn() },
+      { query: vi.fn() } as never,
       loadConfig(validEnv),
       fetcher as never,
     );
@@ -355,7 +359,7 @@ describe('OAuthFlowService', () => {
         }),
       );
       const service = new OAuthFlowService(
-        { query: vi.fn() },
+        { query: vi.fn() } as never,
         loadConfig(validEnv),
         fetcher as never,
       );
@@ -412,7 +416,7 @@ describe('OAuthFlowService', () => {
         }),
       );
       const service = new OAuthFlowService(
-        { query: vi.fn() },
+        { query: vi.fn() } as never,
         loadConfig(validEnv),
         fetcher as never,
       );
@@ -438,7 +442,7 @@ describe('OAuthFlowService', () => {
   it('asks Intercom to be reauthorized without attempting an unsupported refresh grant', async () => {
     const fetcher = vi.fn();
     const service = new OAuthFlowService(
-      { query: vi.fn() },
+      { query: vi.fn() } as never,
       loadConfig(validEnv),
       fetcher as never,
     );
@@ -555,7 +559,11 @@ describe('OAuthFlowService', () => {
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
       );
-      const service = new OAuthFlowService({ query }, loadConfig(validEnv), fetcher as never);
+      const service = new OAuthFlowService(
+        { query } as never,
+        loadConfig(validEnv),
+        fetcher as never,
+      );
       const start = await service.start({
         workspaceId: pending.workspaceId,
         actorUserId: pending.actorUserId,

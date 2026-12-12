@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Inject, Injectable } from '@nestjs/common';
-import { type DataSource } from 'typeorm';
+import { DataSource } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import type { ZodError } from 'zod';
 
@@ -34,22 +34,22 @@ import {
 } from '../../common/storage';
 import type { SourceId, UserId, WorkspaceId } from '../../db/ids';
 import { decodeCursor } from '../../db/pagination';
-import { type JobsService } from '../../jobs';
+import { JobsService } from '../../jobs';
 import type { BotEntity } from '../bots';
-import { type BotsService } from '../bots';
+import { BotsService } from '../bots';
 import { notifyWorkspace } from '../realtime';
-import { type ChunksRepository } from './chunks.repository';
-import { type DocumentsRepository } from './documents.repository';
+import { ChunksRepository } from './chunks.repository';
+import { DocumentsRepository } from './documents.repository';
 import { contentHash } from './domain/content-hash';
 import { normalizeMarkdown } from './domain/normalize';
 import type { KnowledgeSourceEntity } from './entities/knowledge-source.entity';
-import { type FreshnessRepository } from './freshness/freshness.repository';
+import { FreshnessRepository } from './freshness/freshness.repository';
 import { diffVersions } from './freshness/version-diff';
-import { type VersioningService } from './ingest/versioning.service';
+import { VersioningService } from './ingest/versioning.service';
 import { DELETE_SOURCE_JOB, INGEST_SOURCE_JOB } from './knowledge.jobs';
 import { EMBED_CHUNKS_JOB } from './knowledge.jobs';
-import { type SourcesRepository } from './sources.repository';
-import { type VersionsRepository } from './versions.repository';
+import { SourcesRepository } from './sources.repository';
+import { VersionsRepository } from './versions.repository';
 
 /** What one uploaded file needs to become a `file` source. */
 export interface UploadedFile {

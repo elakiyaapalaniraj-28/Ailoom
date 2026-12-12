@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Injectable } from '@nestjs/common';
-import { type DataSource, In, Not } from 'typeorm';
+import { DataSource, In, Not } from 'typeorm';
 
 import type {
   ConversationCounts,

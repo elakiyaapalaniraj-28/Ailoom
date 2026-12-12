@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { type DataSource } from 'typeorm';
+import { DataSource } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 
 import {
@@ -11,11 +11,11 @@ import {
   type AgentPresenceState,
 } from '@app/shared';
 
-import { type Clock } from '../../common/clock';
+import { Clock } from '../../common/clock';
 import { AUDIT_LOG, type AuditWriter } from '../../common/ports/audit';
 import { asUserId, type UserId, type WorkspaceId } from '../../db/ids';
-import { type NotificationsService } from '../notifications';
-import { type AgentOperationsRepository, type SlaBreach } from './agent-operations.repository';
+import { NotificationsService } from '../notifications';
+import { AgentOperationsRepository, type SlaBreach } from './agent-operations.repository';
 import { addBusinessMinutes } from './agent-operations.sla';
 
 export interface HandoffAvailability {
